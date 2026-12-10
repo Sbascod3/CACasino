@@ -34,7 +34,7 @@ apuesta; el blackjack depende de la jugada.
 - `casino.py`: servidor HTTP, lógica de juegos, probabilidades, apuestas e historial.
 - `index.html`: interfaz (HTML, CSS y JS en un solo archivo, sin compilación).
 - `casino_state.json`: estado persistente.
-- `casino.py.bak` y `index.html.bak`: copias anteriores.
+- Copias anteriores locales (`*.bak`): no se versionan.
 
 ## Notas
 
