@@ -279,7 +279,7 @@
   .roulette-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:18px;align-items:start}
   .roulette-board{padding:22px}
   .result-strip{
-    display:flex;align-items:center;gap:18px;margin-bottom:18px;padding:18px;
+    display:flex;align-items:center;gap:20px;margin-bottom:18px;padding:20px;
     border:1px solid var(--line);border-radius:20px;
     background:radial-gradient(circle at 30% 20%,rgba(212,175,55,.16),transparent 60%),rgba(0,0,0,.2);
   }
@@ -294,7 +294,7 @@
   .roulette-text{flex:1}
   .roulette-text strong{display:block;font-size:24px}
   .roulette-text span{color:var(--muted);font-size:14px}
-  .roulette-wheel{width:200px;height:200px;flex:0 0 200px;position:relative;filter:drop-shadow(0 18px 26px rgba(0,0,0,.5))}
+  .roulette-wheel{width:300px;height:300px;flex:0 0 300px;position:relative;filter:drop-shadow(0 18px 26px rgba(0,0,0,.5))}
   .wheel-svg{display:block;width:100%;height:100%}
   .wheel-rotor{transform-box:view-box;transform-origin:150px 150px;transition:transform 4.2s cubic-bezier(.12,.78,.2,1);will-change:transform}
   .wheel-ball{transform-box:view-box;transform-origin:150px 21px;fill:#f7e7b0;stroke:#8a6a1f;stroke-width:2}
@@ -303,12 +303,12 @@
   .roulette-wheel.spinning .wheel-ball{animation:wheelBallPulse .5s ease infinite}
   .roulette-wheel.spinning .wheel-pointer{filter:drop-shadow(0 0 10px rgba(212,175,55,.9))}
   @keyframes wheelBallPulse{50%{transform:scale(1.18)}}
-  .roulette-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .roulette-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
   .roulette-grid.double-col{grid-template-columns:repeat(2,1fr);margin-bottom:8px}
   .roulette-grid.roulette-extra{margin-top:8px}
   .cell{
-    aspect-ratio:1/1;display:grid;place-items:center;border-radius:12px;
-    border:1px solid rgba(0,0,0,.4);color:#fff;font-size:18px;font-weight:900;cursor:pointer;
+    aspect-ratio:1/0.82;display:grid;place-items:center;border-radius:9px;
+    border:1px solid rgba(0,0,0,.4);color:#fff;font-size:15px;font-weight:900;cursor:pointer;
     transition:transform .12s,filter .12s,box-shadow .12s;
   }
   .cell:hover{filter:brightness(1.25);transform:translateY(-2px)}
@@ -505,6 +505,7 @@
     .team.home{text-align:left}
     .score-center{grid-column:1/-1;font-size:18px}
     .bj-actions .btn{min-width:0}
+    .roulette-wheel{width:260px;height:260px;flex:0 0 260px}
   }
   @media(max-height:1000px){
     .slip{position:static}
@@ -519,11 +520,11 @@
     .card{width:54px;height:78px}
     .card-rank{font-size:18px}
     .roulette-grid{gap:6px}
-    .cell{font-size:16px}
+    .cell{aspect-ratio:1/0.8;font-size:13px;border-radius:8px}
     .page-head h2{font-size:24px}
     .result-ball{width:70px;height:70px;flex-basis:70px;font-size:24px}
     .roulette-board{padding:16px}
-    .roulette-wheel{width:140px;height:140px;flex-basis:140px}
+    .roulette-wheel{width:240px;height:240px;flex-basis:240px}
     .result-strip{gap:12px;padding:14px}
     .roulette-text strong{font-size:18px}
     .roulette-text span{font-size:12px}
