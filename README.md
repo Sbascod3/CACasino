@@ -16,6 +16,14 @@ El estado (saldo, historial y jornada deportiva) se guarda en
 `casino_state.json` para sobrevivir a un reinicio del servidor. Para empezar
 de cero, borra ese archivo o envía `POST /api/reset` al servidor.
 
+## Render
+
+Para desplegar en Render, usa el `render.yaml` incluido (o crea una Web Service
+con build `pip install -r requirements.txt` y start `python casino.py`). La app
+lee la variable `PORT` y escucha en `0.0.0.0`, así que funciona con el puerto
+que asigne Render. El estado se guarda en `casino_state.json`; en Render es
+efímero, así que se reinicia al redeployar.
+
 ## Juegos y RTP
 
 | Juego | Cómo funciona | RTP |

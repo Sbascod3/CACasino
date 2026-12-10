@@ -630,11 +630,11 @@ def main() -> None:
     load_state()
     if not S["matches"]:
         new_round()
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    port = int(os.environ.get("PORT") or (sys.argv[1] if len(sys.argv) > 1 else 8000))
     print("Casino Dorado en http://127.0.0.1:%d  (Ctrl+C para salir)" % port)
     print(f"Estado guardado en {STATE_FILE}")
     try:
-        ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+        ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
     except KeyboardInterrupt:
         print("\nSesión cerrada.")
 
