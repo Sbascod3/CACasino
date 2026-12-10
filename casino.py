@@ -5,7 +5,8 @@ Ejecuta:  python casino.py [puerto]
 Abre:     http://127.0.0.1:8000
 
 Sin dependencias externas. El estado (saldo, historial y jornada) se guarda
-en casino_state.json para sobrevivir a un reinicio del servidor.
+en `casino_state.json` (o en la ruta de `STATE_FILE`) para sobrevivir a un
+reinicio del servidor.
 """
 from __future__ import annotations
 
@@ -21,7 +22,9 @@ from urllib.parse import urlparse
 
 R = random.SystemRandom()
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATE_FILE = os.path.join(HERE, "casino_state.json")
+STATE_FILE = os.environ.get("STATE_FILE") or os.path.join(HERE, "casino_state.json")
+_STATE_DIR = os.path.dirname(os.path.abspath(STATE_FILE))
+os.makedirs(_STATE_DIR, exist_ok=True)
 LOCK = threading.RLock()
 
 START_BALANCE = 1_000_000.0

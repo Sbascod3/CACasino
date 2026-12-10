@@ -24,6 +24,24 @@ lee la variable `PORT` y escucha en `0.0.0.0`, así que funciona con el puerto
 que asigne Render. El estado se guarda en `casino_state.json`; en Render es
 efímero, así que se reinicia al redeployar.
 
+## Persistencia del saldo
+
+Para conservar el saldo entre despliegues y reinicios, Render necesita un disco
+persistente y un plan de pago: los servicios Free no admiten discos. El
+`render.yaml` incluido usa el plan `starter`, monta el disco en `/var/data` y
+define `STATE_FILE=/var/data/casino_state.json`.
+
+Si ya tienes el servicio creado:
+
+1. Súbelo a un plan de pago (Starter, desde ~$7/mes).
+2. En **Disk** añade un disco de 1 GB montado en `/var/data`.
+3. En **Environment** añade `STATE_FILE=/var/data/casino_state.json`.
+4. Redespliega.
+
+El coste aproximado es ~$7/mes por el servicio + ~$0.25/mes por GB de disco.
+Si no quieres pagar, puedes usar un Postgres gratuito (expira a los 30 días) o
+aceptar que el estado se reinicie; no hay disco persistente en Free.
+
 ## Juegos y RTP
 
 | Juego | Cómo funciona | RTP |
