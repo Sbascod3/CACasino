@@ -231,17 +231,34 @@
 
   .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:8px 0 20px}
   .reel{
-    aspect-ratio:1/1.12;display:grid;place-items:center;overflow:hidden;border-radius:20px;
+    position:relative;aspect-ratio:1/1.12;overflow:hidden;border-radius:20px;
     border:2px solid rgba(212,175,55,.35);
     background:linear-gradient(180deg,#1b3b2e,#0b1d16);
     box-shadow:inset 0 0 40px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.35);
+    isolation:isolate;
   }
-  .reel .sym{font-size:clamp(48px,8vw,84px);line-height:1;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
-  .reels.spinning .reel{animation:reelShake .18s linear infinite}
-  .reels.spinning .sym{filter:blur(1px) brightness(1.2)}
-  @keyframes reelShake{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
+  .reel-strip{
+    position:absolute;top:0;left:0;width:100%;
+    will-change:transform;backface-visibility:hidden;
+  }
+  .reel-cell{
+    height:var(--reel-h,120px);
+    display:grid;place-items:center;
+    font-size:clamp(48px,8vw,84px);
+    line-height:1;
+    filter:drop-shadow(0 8px 18px rgba(0,0,0,.5));
+  }
+  .reel::before,.reel::after{
+    content:"";position:absolute;left:0;right:0;height:16%;z-index:2;pointer-events:none;
+  }
+  .reel::before{top:0;background:linear-gradient(180deg,#0b1d16 0%,rgba(11,29,22,0) 100%)}
+  .reel::after{bottom:0;background:linear-gradient(0deg,#0b1d16 0%,rgba(11,29,22,0) 100%)}
+  .reel.spinning .reel-cell{filter:blur(1.2px) brightness(1.25)}
+  .reel.spinning{box-shadow:inset 0 0 40px rgba(0,0,0,.5),0 0 34px rgba(212,175,55,.25),0 12px 30px rgba(0,0,0,.35)}
   .reel.pop{animation:pop .45s ease}
+  .reel.win{animation:pop .45s ease,goldGlow .75s ease .15s}
   @keyframes pop{0%{transform:scale(.92)}50%{transform:scale(1.04);box-shadow:0 0 40px rgba(212,175,55,.5)}100%{transform:scale(1)}}
+  @keyframes goldGlow{0%{box-shadow:0 0 0 rgba(212,175,55,0)}40%{box-shadow:0 0 44px rgba(212,175,55,.65)}100%{box-shadow:0 0 0 rgba(212,175,55,0)}}
   .result-line{
     min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;
     padding:10px;border-radius:14px;font-size:18px;font-weight:900;
@@ -660,9 +677,9 @@
     <div class="game-layout">
       <div class="panel" style="padding:26px">
         <div class="reels" id="reels" aria-live="polite">
-          <div class="reel"><span class="sym">🍒</span></div>
-          <div class="reel"><span class="sym">🍋</span></div>
-          <div class="reel"><span class="sym">🔔</span></div>
+          <div class="reel" data-reel="0"><div class="reel-strip"></div></div>
+          <div class="reel" data-reel="1"><div class="reel-strip"></div></div>
+          <div class="reel" data-reel="2"><div class="reel-strip"></div></div>
         </div>
         <div class="result-line" id="slotsMsg">Pulsa “Girar” para empezar.</div>
         <details class="paytable">
@@ -1154,6 +1171,43 @@
   }
 
   // ---------------------------------------------------------------- tragamonedas
+  const REEL_CELLS = 24;
+  const REEL_DEFAULT = ['🍒', '🍋', '🔔'];
+  function reelHeight(reel) { return reel.clientHeight || reel.getBoundingClientRect().height || 120; }
+  function buildReelStrip(reel, target, opts = {}) {
+    const h = reelHeight(reel);
+    reel.style.setProperty('--reel-h', h + 'px');
+    const strip = reel.querySelector('.reel-strip');
+    if (!strip) return null;
+    const targetIndex = REEL_CELLS - 6;
+    const cells = [];
+    for (let i = 0; i < REEL_CELLS; i++) {
+      let sym = SLOT_SYMS[Math.floor(Math.random() * SLOT_SYMS.length)];
+      if (i === 0 && opts.initial) sym = opts.initial;
+      if (i === targetIndex) sym = target;
+      cells.push(`<div class="reel-cell"><span class="sym">${sym}</span></div>`);
+    }
+    strip.innerHTML = cells.join('');
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateY(0px)';
+    void strip.offsetWidth;
+    return { strip, h, targetIndex };
+  }
+  function spinReel(reel, target, duration, delay) {
+    const built = buildReelStrip(reel, target);
+    if (!built) return;
+    const { strip, h, targetIndex } = built;
+    strip.style.transition = `transform ${duration}ms cubic-bezier(.12,.82,.24,1)`;
+    strip.style.transitionDelay = `${delay}ms`;
+    strip.style.transform = `translateY(${-targetIndex * h}px)`;
+    reel.classList.add('spinning');
+    return built;
+  }
+  function initReels() {
+    document.querySelectorAll('#reels .reel').forEach((reel, i) => {
+      buildReelStrip(reel, REEL_DEFAULT[i % REEL_DEFAULT.length], { initial: REEL_DEFAULT[i % REEL_DEFAULT.length] });
+    });
+  }
   $('spinBtn').addEventListener('click', async () => {
     if (spinning) return;
     const bet = Number($('slotsBet').value);
@@ -1161,19 +1215,13 @@
     if (bet > state.balance) { toast('Saldo insuficiente.', 'error'); return; }
     spinning = true;
     $('spinBtn').disabled = true;
-    $('reels').classList.add('spinning');
-    const syms = Array.from(document.querySelectorAll('#reels .sym'));
-    const started = Date.now();
-    const spinTimer = setInterval(() => {
-      syms.forEach((s) => { s.textContent = SLOT_SYMS[Math.floor(Math.random() * SLOT_SYMS.length)]; });
-    }, 90);
-
+    const reels = Array.from(document.querySelectorAll('#reels .reel'));
+    reels.forEach((reel) => reel.classList.remove('pop', 'win'));
     let final = null;
     try {
       final = await api('slots', { bet });
     } catch (e) {
-      clearInterval(spinTimer);
-      $('reels').classList.remove('spinning');
+      reels.forEach((reel) => reel.classList.remove('spinning', 'pop', 'win'));
       $('spinBtn').disabled = false;
       spinning = false;
       const msg = $('slotsMsg');
@@ -1181,41 +1229,59 @@
       msg.className = 'result-line lose';
       return;
     }
-    clearInterval(spinTimer);
-    const elapsed = Date.now() - started;
-    if (elapsed < 800) await wait(800 - elapsed);
-
-    $('reels').classList.remove('spinning');
-    final.reels.forEach((r, i) => {
-      const reel = document.querySelectorAll('#reels .reel')[i];
-      reel.querySelector('.sym').textContent = r;
-      reel.classList.remove('pop');
-      void reel.offsetWidth;
-      reel.classList.add('pop');
+    const plan = [
+      { duration: 1050, delay: 0 },
+      { duration: 1200, delay: 160 },
+      { duration: 1350, delay: 320 },
+    ];
+    const spins = reels.map((reel, i) => {
+      const step = plan[Math.min(i, plan.length - 1)];
+      const built = spinReel(reel, final.reels[i], step.duration, step.delay);
+      setTimeout(() => {
+        reel.classList.remove('spinning');
+        reel.classList.remove('pop', 'win');
+        void reel.offsetWidth;
+        reel.classList.add(final.win > 0 ? 'win' : 'pop');
+      }, step.delay + step.duration);
+      return {reel, built};
     });
-
-    const win = final.win;
-    const profit = final.profit;
-    const msg = $('slotsMsg');
-    if (win > 0) {
-      if (win > bet) {
-        msg.textContent = win >= bet * 10 ? `¡JACKPOT! +${fmt(profit)} fichas` : `¡Ganaste +${fmt(profit)} fichas netos!`;
-        msg.className = 'result-line win';
-        if (win >= bet * 5) showWin(profit, win >= bet * 10);
-        else { confetti(40); sfx('win'); }
+    const finishAt = Math.max(...plan.map((p) => p.delay + p.duration)) + 220;
+    setTimeout(() => {
+      spins.forEach(({reel, built}) => {
+        if (built) {
+          const {strip, h, targetIndex} = built;
+          strip.style.transition = 'none';
+          strip.style.transform = `translateY(${-targetIndex * h}px)`;
+          void strip.offsetWidth;
+        }
+        reel.classList.remove('spinning');
+        reel.classList.remove('pop', 'win');
+        void reel.offsetWidth;
+        reel.classList.add(final.win > 0 ? 'win' : 'pop');
+      });
+      const win = final.win;
+      const profit = final.profit;
+      const msg = $('slotsMsg');
+      if (win > 0) {
+        if (win > bet) {
+          msg.textContent = win >= bet * 10 ? `¡JACKPOT! +${fmt(profit)} fichas` : `¡Ganaste +${fmt(profit)} fichas netos!`;
+          msg.className = 'result-line win';
+          if (win >= bet * 5) showWin(profit, win >= bet * 10);
+          else { confetti(40); sfx('win'); }
+        } else {
+          msg.textContent = 'Dos iguales: devuelves tu apuesta.';
+          msg.className = 'result-line push';
+          sfx('click');
+        }
       } else {
-        msg.textContent = 'Dos iguales: devuelves tu apuesta.';
-        msg.className = 'result-line push';
-        sfx('click');
+        msg.textContent = `Sin ganancia. Perdiste ${fmt(bet)} fichas.`;
+        msg.className = 'result-line lose';
+        sfx('lose');
       }
-    } else {
-      msg.textContent = `Sin ganancia. Perdiste ${fmt(bet)} fichas.`;
-      msg.className = 'result-line lose';
-      sfx('lose');
-    }
-    $('spinBtn').disabled = false;
-    spinning = false;
-    renderAll();
+      $('spinBtn').disabled = false;
+      spinning = false;
+      renderAll();
+    }, finishAt);
   });
 
   document.querySelectorAll('[data-setbet]').forEach((btn) => {
@@ -1890,6 +1956,7 @@
   buildRoulette();
   renderDiceStatic();
   renderSlotsPay();
+  initReels();
   const initialHash = (location.hash || '#home').slice(1);
   const validTabs = ['home', 'slots', 'roulette', 'dice', 'bj', 'sports', 'history'];
   showTab(validTabs.includes(initialHash) ? initialHash : 'home');
