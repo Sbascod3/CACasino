@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino Dorado</title>
+<style>
+  :root{
+    --bg:#06110d;
+    --panel:rgba(13,32,25,.94);
+    --line:rgba(212,175,55,.22);
+    --line2:rgba(255,255,255,.08);
+    --gold:#d4af37;
+    --gold2:#f2d98a;
+    --gold-deep:#a8842c;
+    --ivory:#f4ead6;
+    --muted:#a8b8ad;
+    --green:#6fd39a;
+    --red:#ff8b8b;
+    --radius:22px;
+    --shadow:0 24px 70px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    min-height:100vh;
+    color:var(--ivory);
+    font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%,rgba(212,175,55,.12),transparent 34%),
+      radial-gradient(circle at 88% 0%,rgba(47,191,110,.14),transparent 32%),
+      radial-gradient(circle at 50% 100%,rgba(212,175,55,.06),transparent 40%),
+      linear-gradient(180deg,#06110d,#071510 45%,#050d0a);
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);
+    background-size:24px 24px;
+  }
+  body > *{position:relative;z-index:1}
+  ::selection{background:rgba(212,175,55,.35);color:#fff}
+  button,input,select{font:inherit}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{
+    outline:3px solid var(--gold2);outline-offset:2px;
+  }
+  h1,h2,h3{font-family:Georgia,"Times New Roman",serif}
+
+  header{
+    position:sticky;top:0;z-index:50;
+    display:flex;justify-content:space-between;align-items:center;gap:16px;
+    padding:14px clamp(16px,3vw,32px);
+    background:rgba(6,17,13,.82);
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(14px);
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo{
+    width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;
+    border-radius:14px;background:linear-gradient(135deg,var(--gold2),var(--gold));
+    color:#1a1206;font-size:24px;font-weight:900;
+    box-shadow:0 0 26px rgba(212,175,55,.35);
+  }
+  .brand-text h1{margin:0;font-size:22px;line-height:1.1;color:var(--gold2);letter-spacing:.3px}
+  .brand-text p{margin:0;font-size:10px;color:var(--muted);letter-spacing:1.1px;text-transform:uppercase}
+  .wallet{display:flex;align-items:center;gap:10px}
+  .balance{text-align:right;line-height:1.1}
+  .balance-label{display:block;font-size:9px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
+  .balance strong{font:800 22px Georgia,serif;color:var(--gold2);font-variant-numeric:tabular-nums}
+  .balance strong.bump{animation:bump .35s ease}
+  @keyframes bump{50%{transform:scale(1.14);color:var(--green)}}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    border:1px solid transparent;border-radius:14px;padding:14px 22px;min-height:48px;
+    font-size:17px;font-weight:800;cursor:pointer;text-decoration:none;
+    transition:transform .15s,box-shadow .15s,background .15s,border-color .15s,color .15s;
+  }
+  .btn.primary{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1206;box-shadow:0 10px 26px rgba(212,175,55,.22)}
+  .btn.primary:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(212,175,55,.32)}
+  .btn.ghost{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--ivory)}
+  .btn.ghost:hover{border-color:var(--gold);background:rgba(212,175,55,.08)}
+  .btn.small{padding:11px 16px;font-size:14px;border-radius:12px;min-height:42px}
+  .btn.icon{width:48px;height:48px;padding:0;display:grid;place-items:center;font-size:20px}
+  .btn.big{width:100%;padding:18px 26px;font-size:20px;min-height:56px}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none}
+  .btn.ghost:disabled{opacity:.35}
+
+  .tabs{
+    display:flex;gap:6px;overflow-x:auto;max-width:1180px;margin:0 auto;
+    padding:14px clamp(16px,3vw,32px) 0;scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    display:flex;align-items:center;gap:8px;white-space:nowrap;
+    padding:12px 18px;border:1px solid transparent;border-radius:999px;
+    background:transparent;color:var(--muted);font-size:15px;font-weight:700;cursor:pointer;
+    transition:color .15s,background .15s,border-color .15s;
+  }
+  .tab:hover{color:var(--ivory);background:rgba(255,255,255,.05)}
+  .tab.on{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1206;border-color:transparent;box-shadow:0 8px 24px rgba(212,175,55,.18)}
+  .tab .ico{font-size:18px;line-height:1}
+
+  main{max-width:1180px;margin:0 auto;padding:22px clamp(16px,3vw,32px) 60px}
+  .tab-page{display:none}
+  .tab-page.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .hero{
+    position:relative;overflow:hidden;display:grid;grid-template-columns:1.25fr .75fr;
+    gap:24px;align-items:center;padding:34px;border-radius:28px;
+    background:
+      linear-gradient(135deg,rgba(212,175,55,.13),transparent 45%),
+      linear-gradient(160deg,#102a20,#081510);
+    border:1px solid var(--line);box-shadow:var(--shadow);
+  }
+  .hero::after{
+    content:"";position:absolute;width:440px;height:440px;right:-140px;top:-200px;
+    border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,.22),transparent 65%);pointer-events:none;
+  }
+  .hero-copy{position:relative;z-index:1}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;
+    font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--gold2);
+    background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.25);
+  }
+  .hero h2{font:italic 700 clamp(34px,4.6vw,58px)/1.04 Georgia,serif;margin:18px 0 12px}
+  .hero h2 .gold{color:var(--gold2);text-shadow:0 0 30px rgba(212,175,55,.35)}
+  .hero p{max-width:560px;margin:0 0 22px;color:#c9d6cc;font-size:17px}
+  .hero-cta{display:flex;flex-wrap:wrap;gap:12px}
+  .hero-stats{display:flex;flex-wrap:wrap;gap:26px;margin-top:28px}
+  .hero-stats div{display:flex;flex-direction:column}
+  .hero-stats strong{font:800 24px Georgia,serif;color:var(--gold2)}
+  .hero-stats span{font-size:12px;color:var(--muted)}
+  .hero-art{position:relative;display:grid;place-items:center;min-height:320px}
+  .art-ring{
+    position:absolute;width:280px;height:280px;border-radius:50%;
+    border:1px solid rgba(212,175,55,.35);
+    box-shadow:0 0 60px rgba(212,175,55,.12),inset 0 0 60px rgba(212,175,55,.08);
+  }
+  .art-ring::before{content:"";position:absolute;inset:18px;border-radius:50%;border:1px dashed rgba(212,175,55,.25)}
+  .art-slot{font-size:120px;filter:drop-shadow(0 20px 40px rgba(0,0,0,.5));animation:float 5s ease-in-out infinite}
+  .float{position:absolute;font-size:34px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5));animation:float 6s ease-in-out infinite}
+  .f1{top:10%;left:2%;animation-delay:.4s}
+  .f2{bottom:14%;right:4%;animation-delay:1.2s}
+  .f3{top:18%;right:10%;animation-delay:2s}
+  .art-chip{
+    position:absolute;bottom:6%;left:50%;transform:translateX(-50%);
+    padding:10px 18px;border-radius:999px;background:linear-gradient(180deg,var(--gold2),var(--gold));
+    color:#1a1206;font-weight:900;box-shadow:0 12px 30px rgba(0,0,0,.4);
+  }
+  @keyframes float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-12px) rotate(2deg)}}
+
+  .section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin:34px 0 16px}
+  .section-head h2{margin:0;font-size:26px}
+  .section-head p{margin:0;color:var(--muted)}
+  .game-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .game-card{
+    position:relative;overflow:hidden;text-align:left;padding:22px;border-radius:22px;
+    background:linear-gradient(160deg,rgba(18,42,33,.96),rgba(9,22,17,.96));
+    border:1px solid var(--line);color:var(--ivory);font:inherit;cursor:pointer;
+    transition:transform .18s,border-color .18s,box-shadow .18s;
+  }
+  .game-card::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;transition:opacity .18s;
+  }
+  .game-card:hover{transform:translateY(-5px);border-color:rgba(212,175,55,.55);box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  .game-card:hover::before{opacity:1}
+  .game-icon{display:grid;place-items:center;width:58px;height:58px;margin-bottom:14px;border-radius:18px;font-size:30px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.25)}
+  .game-card:nth-child(2) .game-icon{background:rgba(64,196,140,.12);border-color:rgba(64,196,140,.3)}
+  .game-card:nth-child(3) .game-icon{background:rgba(124,199,255,.12);border-color:rgba(124,199,255,.3)}
+  .game-card:nth-child(4) .game-icon{background:rgba(255,139,139,.12);border-color:rgba(255,139,139,.3)}
+  .game-card:nth-child(5) .game-icon{background:rgba(190,150,255,.12);border-color:rgba(190,150,255,.3)}
+  .game-card h3{margin:0 0 6px;font-size:20px}
+  .game-card p{min-height:40px;margin:0 0 14px;color:var(--muted);font-size:14px}
+  .tag{display:inline-block;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.4px;color:var(--gold2);background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.25)}
+  .go{display:block;margin-top:14px;font-weight:800;color:var(--gold2)}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .panel{
+    position:relative;padding:24px;border-radius:22px;
+    background:linear-gradient(160deg,rgba(16,38,30,.94),rgba(9,22,17,.94));
+    border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.3);
+  }
+  .panel h3{margin:0 0 12px;font-size:20px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .steps{margin:0;padding-left:20px;color:#c9d6cc}
+  .steps li{margin:8px 0}
+  .mini-table{width:100%;border-collapse:collapse;font-size:14px}
+  .mini-table th,.mini-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line2)}
+  .mini-table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+  .welcome{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-top:16px}
+  .welcome p{margin:0;color:var(--muted)}
+
+  .page-head{display:flex;justify-content:space-between;align-items:start;gap:16px;flex-wrap:wrap;margin:6px 0 18px}
+  .page-head h2{margin:0 0 4px;font-size:30px}
+  .page-head p{margin:0;color:var(--muted);max-width:760px}
+  .badge{
+    padding:8px 12px;border-radius:999px;white-space:nowrap;font-size:12px;font-weight:800;
+    color:var(--gold2);background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.25);
+  }
+  .game-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:18px;align-items:start}
+  .controls{padding:22px}
+  .controls h3{margin:0 0 4px;font-size:18px}
+  .controls label{display:block;margin:16px 0 8px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
+  input[type=number],select{
+    width:100%;padding:12px 14px;border:0;border-radius:12px;outline:none;
+    background:var(--ivory);color:#10231b;font:inherit;font-weight:800;font-size:17px;
+  }
+  input[type=number]:focus,select:focus{box-shadow:0 0 0 3px rgba(212,175,55,.35)}
+  input[type=range]{width:100%;accent-color:var(--gold);margin:8px 0 4px}
+  .bet-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .bet-row input{min-width:0}
+  .quick-bets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{
+    padding:11px 16px;min-height:42px;border:1px solid var(--line2);border-radius:999px;
+    background:rgba(255,255,255,.05);color:var(--ivory);font-size:15px;font-weight:800;cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;
+  }
+  .chip:hover{border-color:var(--gold);color:var(--gold2)}
+  .chip.active{background:var(--gold);color:#1a1206;border-color:var(--gold)}
+  .controls .btn{margin-top:16px}
+  .control-note{margin-top:12px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .mini-history{margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)}
+  .mini-history h4{margin:0 0 10px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip.sym{font-size:22px;padding:6px 10px}
+  .chip.small-chip{font-size:12px;padding:6px 10px}
+
+  .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:8px 0 20px}
+  .reel{
+    aspect-ratio:1/1.12;display:grid;place-items:center;overflow:hidden;border-radius:20px;
+    border:2px solid rgba(212,175,55,.35);
+    background:linear-gradient(180deg,#1b3b2e,#0b1d16);
+    box-shadow:inset 0 0 40px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.35);
+  }
+  .reel .sym{font-size:clamp(48px,8vw,84px);line-height:1;filter:drop-shadow(0 8px 18px rgba(0,0,0,.5))}
+  .reels.spinning .reel{animation:reelShake .18s linear infinite}
+  .reels.spinning .sym{filter:blur(1px) brightness(1.2)}
+  @keyframes reelShake{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
+  .reel.pop{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(.92)}50%{transform:scale(1.04);box-shadow:0 0 40px rgba(212,175,55,.5)}100%{transform:scale(1)}}
+  .result-line{
+    min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:10px;border-radius:14px;font-size:18px;font-weight:900;
+    background:rgba(0,0,0,.18);border:1px solid var(--line2);
+  }
+  .result-line.win{color:var(--green);border-color:rgba(111,211,154,.4);background:rgba(111,211,154,.08)}
+  .result-line.lose{color:#ffb3b3;border-color:rgba(255,139,139,.25)}
+  .result-line.gold{color:var(--gold2);border-color:rgba(212,175,55,.4)}
+  .result-line.push{color:var(--gold2);border-color:rgba(212,175,55,.35)}
+  .paytable{margin-top:16px}
+  .paytable summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--gold2)}
+  .pay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:12px}
+  .pay-cell{padding:10px;border:1px solid var(--line2);border-radius:12px;background:rgba(255,255,255,.04);text-align:center}
+  .pay-cell .sym{display:block;font-size:24px}
+  .pay-cell .mult{font-weight:900;color:var(--gold2)}
+  .pay-cell.note{grid-column:1/-1;text-align:center;font-size:12px;color:var(--muted)}
+
+  .roulette-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:18px;align-items:start}
+  .roulette-board{padding:22px}
+  .result-strip{
+    display:flex;align-items:center;gap:18px;margin-bottom:18px;padding:18px;
+    border:1px solid var(--line);border-radius:20px;
+    background:radial-gradient(circle at 30% 20%,rgba(212,175,55,.16),transparent 60%),rgba(0,0,0,.2);
+  }
+  .result-ball{
+    width:90px;height:90px;flex:0 0 90px;display:grid;place-items:center;border-radius:50%;
+    font-size:30px;font-weight:900;color:var(--ivory);
+    background:radial-gradient(circle at 35% 30%,#2c4a3d,#0c1a14);
+    border:2px solid var(--gold);box-shadow:0 0 30px rgba(212,175,55,.25);
+  }
+  .result-ball.rolling{animation:ballPulse .5s ease infinite}
+  @keyframes ballPulse{50%{transform:scale(1.06);box-shadow:0 0 40px rgba(212,175,55,.55)}}
+  .roulette-text{flex:1}
+  .roulette-text strong{display:block;font-size:24px}
+  .roulette-text span{color:var(--muted);font-size:14px}
+  .roulette-wheel{width:200px;height:200px;flex:0 0 200px;position:relative;filter:drop-shadow(0 18px 26px rgba(0,0,0,.5))}
+  .wheel-svg{display:block;width:100%;height:100%}
+  .wheel-rotor{transform-box:view-box;transform-origin:150px 150px;transition:transform 4.2s cubic-bezier(.12,.78,.2,1);will-change:transform}
+  .wheel-ball{transform-box:view-box;transform-origin:150px 21px;fill:#f7e7b0;stroke:#8a6a1f;stroke-width:2}
+  .wheel-pointer{fill:#d4af37}
+  .roulette-wheel.spinning{filter:drop-shadow(0 0 26px rgba(212,175,55,.4))}
+  .roulette-wheel.spinning .wheel-ball{animation:wheelBallPulse .5s ease infinite}
+  .roulette-wheel.spinning .wheel-pointer{filter:drop-shadow(0 0 10px rgba(212,175,55,.9))}
+  @keyframes wheelBallPulse{50%{transform:scale(1.18)}}
+  .roulette-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .roulette-grid.double-col{grid-template-columns:repeat(2,1fr);margin-bottom:8px}
+  .roulette-grid.roulette-extra{margin-top:8px}
+  .cell{
+    aspect-ratio:1/1;display:grid;place-items:center;border-radius:12px;
+    border:1px solid rgba(0,0,0,.4);color:#fff;font-size:18px;font-weight:900;cursor:pointer;
+    transition:transform .12s,filter .12s,box-shadow .12s;
+  }
+  .cell:hover{filter:brightness(1.25);transform:translateY(-2px)}
+  .cell.red{background:linear-gradient(180deg,#b12b3a,#8d1f2b)}
+  .cell.black{background:linear-gradient(180deg,#2a2f2c,#121614)}
+  .cell.green{background:linear-gradient(180deg,#247a54,#155238)}
+  .cell.selected{outline:3px solid var(--gold2);outline-offset:2px;transform:translateY(-2px);box-shadow:0 0 24px rgba(212,175,55,.45)}
+  .cell.winner{animation:winnerGlow 1.2s ease infinite}
+  @keyframes winnerGlow{0%,100%{box-shadow:0 0 0 rgba(212,175,55,0)}50%{box-shadow:0 0 30px rgba(212,175,55,.8)}}
+  .outside-bets{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
+  .outside{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    min-height:54px;padding:14px 12px;border:1px solid var(--line2);border-radius:14px;
+    background:rgba(255,255,255,.04);color:var(--ivory);font-size:15px;font-weight:800;cursor:pointer;
+  }
+  .outside:hover{border-color:var(--gold)}
+  .outside.selected{background:rgba(212,175,55,.16);border-color:var(--gold);color:var(--gold2)}
+  .outside small{font-size:11px;font-weight:700;color:var(--muted)}
+  .outside.selected small{color:var(--gold2)}
+  .last-results{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .last-results .chip{min-width:38px;justify-content:center}
+  .last-results .chip.red{background:#8d1f2b;border-color:#c44552}
+  .last-results .chip.black{background:#121614;border-color:#3a403c}
+  .last-results .chip.green{background:#155238;border-color:#2c8b60}
+
+  .dice-stage{padding:26px;text-align:center}
+  .die-big{font-size:96px;line-height:1;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));transition:transform .2s}
+  .die-big.rolling{animation:roll .5s ease infinite}
+  @keyframes roll{0%{transform:rotate(0) scale(1)}50%{transform:rotate(12deg) scale(1.08)}100%{transform:rotate(0) scale(1)}}
+  .dice-value{font-size:44px;font-weight:900;color:var(--gold2);margin:6px 0 2px}
+  .track{position:relative;height:34px;margin:24px 0 10px;overflow:hidden;border:1px solid var(--line2);border-radius:999px;background:rgba(255,255,255,.06)}
+  .win-zone{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,rgba(111,211,154,.25),rgba(111,211,154,.45));border-right:2px solid var(--green)}
+  .target-marker{position:absolute;top:-6px;bottom:-6px;width:4px;transform:translateX(-2px);background:var(--gold2);box-shadow:0 0 16px rgba(212,175,55,.8)}
+  .result-marker{position:absolute;top:50%;left:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:var(--ivory);border:3px solid var(--gold);box-shadow:0 0 20px rgba(212,175,55,.8);transition:left .3s ease}
+  .dice-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .dice-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+  .stat-box{padding:14px;border:1px solid var(--line2);border-radius:16px;background:rgba(255,255,255,.04)}
+  .stat-box span{display:block;margin-bottom:4px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+  .stat-box strong{font-size:26px;color:var(--gold2)}
+  .mode-toggle{display:flex;gap:8px;margin-top:16px}
+
+  .bj-table{
+    padding:26px;border:1px solid rgba(212,175,55,.3);border-radius:24px;
+    background:radial-gradient(circle at 50% 0%,rgba(64,196,140,.14),transparent 60%),linear-gradient(180deg,#0d3326,#081b13);
+  }
+  .bj-row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .hand-label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+  .hand-total{font-size:22px;font-weight:900;color:var(--gold2)}
+  .cards{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:110px}
+  .card{
+    position:relative;width:66px;height:94px;padding:8px;border-radius:10px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    background:linear-gradient(180deg,#fff8e8,#eadbc2);color:#14211b;
+    border:1px solid rgba(0,0,0,.15);box-shadow:0 8px 20px rgba(0,0,0,.35);
+  }
+  .card-rank{font-size:22px;font-weight:900;line-height:1}
+  .card-suit{font-size:18px;text-align:center}
+  .card-bottom{align-self:flex-end;font-size:22px;font-weight:900;transform:rotate(180deg)}
+  .card.back{
+    display:grid;place-items:center;color:#f4ead6;font-size:30px;
+    background:repeating-linear-gradient(45deg,#7a1f2b,#7a1f2b 8px,#5f1822 8px,#5f1822 16px);
+  }
+  .bj-divider{height:1px;margin:22px 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  .bj-msg{
+    min-height:48px;display:flex;align-items:center;justify-content:center;
+    padding:12px;border-radius:14px;text-align:center;font-size:20px;font-weight:900;
+    background:rgba(0,0,0,.2);border:1px solid var(--line2);
+  }
+  .bj-msg.win{color:var(--green);border-color:rgba(111,211,154,.4)}
+  .bj-msg.lose{color:#ffb3b3;border-color:rgba(255,139,139,.25)}
+  .bj-msg.push{color:var(--gold2)}
+  .bj-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .bj-actions .btn{flex:1;min-width:120px}
+  .game-timer{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03)}
+  .game-timer[hidden]{display:none}
+  .timer-icon{font-size:15px}
+  #bjTimerText,#diceTimerText{font-weight:900;color:var(--gold2);font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+  .timer-bar{flex:1;height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+  .timer-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--gold2),var(--gold));transition:width .25s linear}
+  .rules-list{margin:0;padding-left:20px;color:#c9d6cc;font-size:14px}
+  .rules-list li{margin:7px 0}
+
+  .sports-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);gap:18px;align-items:start}
+  .matches{display:grid;gap:12px}
+  .match-card{padding:18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,rgba(18,42,33,.96),rgba(9,22,17,.96))}
+  .match-card.completed{border-color:rgba(212,175,55,.4);background:linear-gradient(160deg,rgba(20,45,34,.98),rgba(9,22,17,.98))}
+  .match-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+  .match-teams{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+  .team{font-size:17px;font-weight:800;text-align:center}
+  .team.home{text-align:right}
+  .team.away{text-align:left}
+  .score-center{font-size:22px;font-weight:900;color:var(--gold2);white-space:nowrap}
+  .match-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .odds-btn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:16px 10px;min-height:66px;border:1px solid var(--line2);border-radius:14px;
+    background:rgba(255,255,255,.04);color:var(--ivory);font-size:17px;font-weight:900;cursor:pointer;
+  }
+  .odds-btn small{font-size:12px;font-weight:700;color:var(--muted)}
+  .odds-btn:hover{border-color:var(--gold)}
+  .odds-btn.selected{border-color:var(--gold);background:rgba(212,175,55,.16);color:var(--gold2)}
+  .odds-btn.selected small{color:var(--gold2)}
+  .odds-btn.result-win{border-color:rgba(111,211,154,.6);background:rgba(111,211,154,.12)}
+  .odds-btn.result-lose{opacity:.65}
+  .odds-btn:disabled{cursor:default}
+  .slip{position:sticky;top:96px;padding:22px}
+  .slip-list{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+  .slip-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 12px;border:1px solid var(--line2);border-radius:12px;
+    background:rgba(255,255,255,.04);font-size:14px;
+  }
+  .slip-item .remove{padding:0 4px;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+  .slip-item .remove:hover{color:#ffb3b3}
+  .slip-total{display:flex;justify-content:space-between;margin-top:8px;padding:12px 0;border-top:1px solid var(--line2);font-size:20px;font-weight:900}
+  .slip .btn{margin-top:8px}
+  .small-note{margin-top:10px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .bets-table-wrap{margin-top:18px}
+  .table-wrap{overflow-x:auto}
+  table.data{width:100%;border-collapse:collapse;font-size:14px}
+  .data th,.data td{padding:10px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+  .data th{color:var(--muted);font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+  .data tr:hover{background:rgba(255,255,255,.025)}
+  .pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.4px;text-transform:uppercase}
+  .pill.pendiente{background:rgba(212,175,55,.14);color:var(--gold2)}
+  .pill.ganada{background:rgba(111,211,154,.14);color:var(--green)}
+  .pill.perdida{background:rgba(255,139,139,.12);color:#ffb3b3}
+  .pill.cancelada{background:rgba(255,255,255,.08);color:var(--muted)}
+  .pos{color:var(--green)}
+  .neg{color:#ffb3b3}
+  .results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0}
+  .result-card{padding:14px;border:1px solid var(--line2);border-radius:14px;background:rgba(255,255,255,.04)}
+  .result-card strong{display:block}
+  .result-card .score{margin:6px 0;font-size:22px;color:var(--gold2)}
+  .result-card .pick-result{font-size:12px;color:var(--muted)}
+
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+  .stat-card{padding:18px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,rgba(18,42,33,.96),rgba(9,22,17,.96))}
+  .stat-card span{display:block;margin-bottom:6px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+  .stat-card strong{font-size:28px;color:var(--gold2)}
+  .stat-card .neg{color:#ffb3b3}
+  .stat-card .pos{color:var(--green)}
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;z-index:200;max-width:90vw;padding:12px 18px;
+    border:1px solid var(--gold);border-radius:14px;background:rgba(10,25,19,.97);
+    box-shadow:0 20px 50px rgba(0,0,0,.5);opacity:0;transform:translate(-50%,20px);
+    transition:opacity .2s,transform .2s;pointer-events:none;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.error{border-color:var(--red)}
+  .win-overlay{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
+  .win-overlay[hidden]{display:none}
+  .win-card{
+    max-width:90vw;padding:34px 40px;border:2px solid var(--gold);border-radius:26px;
+    background:linear-gradient(160deg,#1a3b2c,#0a1a13);box-shadow:0 30px 90px rgba(0,0,0,.6);
+    text-align:center;animation:pop .4s ease;
+  }
+  .win-card .big{font-size:44px;font-weight:900;color:var(--gold2)}
+  .win-card p{color:var(--muted)}
+  .win-card .btn{margin-top:16px}
+  .win-overlay.is-big::before{
+      content:"";position:absolute;inset:0;
+      background:radial-gradient(circle at 50% 38%,rgba(255,226,140,.8),rgba(212,175,55,.28) 38%,transparent 72%);
+      opacity:0;animation:bigFlash 1.15s ease;
+    }
+    .win-overlay.is-big .win-card{
+      position:relative;z-index:1;
+      box-shadow:0 0 70px rgba(212,175,55,.45),0 30px 90px rgba(0,0,0,.6);
+      animation:bigPop .95s cubic-bezier(.18,1.4,.4,1);
+    }
+    .win-overlay.is-big .win-card .big{
+      font-size:clamp(42px,8vw,64px);
+      animation:jackpotGlow 1s ease infinite;
+    }
+    .win-overlay.is-big .win-card > p{animation:amountPop .6s ease}
+    @keyframes bigFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+    @keyframes bigPop{0%{transform:scale(.72) rotate(-4deg)}60%{transform:scale(1.08) rotate(1deg)}100%{transform:scale(1) rotate(0)}}
+    @keyframes jackpotGlow{0%,100%{text-shadow:0 0 12px rgba(212,175,55,.25)}50%{text-shadow:0 0 34px rgba(255,220,120,.95),0 0 70px rgba(212,175,55,.65)}}
+    @keyframes amountPop{0%{transform:scale(.8);opacity:.4}100%{transform:scale(1);opacity:1}}
+  .confetti{position:fixed;inset:0;z-index:250;overflow:hidden;pointer-events:none}
+  .confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:confettiFall 2.2s ease-in forwards}
+  @keyframes confettiFall{to{transform:translateY(110vh) rotate(720deg);opacity:.8}}
+
+  .site-footer{padding:24px;text-align:center;font-size:12px;color:var(--muted)}
+
+  @media(max-width:900px){
+    .hero,.game-layout,.roulette-layout,.sports-layout{grid-template-columns:1fr}
+    .hero{padding:26px}
+    .hero-art{min-height:240px}
+    .info-grid{grid-template-columns:1fr}
+    .slip{position:static}
+    .match-teams{grid-template-columns:1fr auto;gap:6px}
+    .team.home{text-align:left}
+    .score-center{grid-column:1/-1;font-size:18px}
+    .bj-actions .btn{min-width:0}
+  }
+  @media(max-height:1000px){
+    .slip{position:static}
+  }
+  @media(max-width:600px){
+    header{flex-wrap:wrap}
+    .wallet{width:100%;justify-content:space-between}
+    .brand-text p{display:none}
+    .hero h2{font-size:34px}
+    .reels{gap:8px}
+    .reel{border-radius:14px}
+    .card{width:54px;height:78px}
+    .card-rank{font-size:18px}
+    .roulette-grid{gap:6px}
+    .cell{font-size:16px}
+    .page-head h2{font-size:24px}
+    .result-ball{width:70px;height:70px;flex-basis:70px;font-size:24px}
+    .roulette-board{padding:16px}
+    .roulette-wheel{width:140px;height:140px;flex-basis:140px}
+    .result-strip{gap:12px;padding:14px}
+    .roulette-text strong{font-size:18px}
+    .roulette-text span{font-size:12px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">✦</div>
+    <div class="brand-text">
+      <h1>Casino Dorado</h1>
+      <p>Fichas virtuales · entretenimiento</p>
+    </div>
+  </div>
+  <div class="wallet">
+    <div class="balance">
+      <span class="balance-label">Saldo</span>
+      <strong id="balance">—</strong>
+    </div>
+    <button id="reloadBtn" class="btn small primary" title="Recargar 1.000 fichas">+ Recargar</button>
+    <button id="soundBtn" class="btn icon ghost" title="Activar o desactivar sonido" aria-pressed="true">🔊</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="Secciones">
+  <button class="tab on" data-tab="home"><span class="ico">🏠</span><span>Inicio</span></button>
+  <button class="tab" data-tab="slots"><span class="ico">🎰</span><span>Tragamonedas</span></button>
+  <button class="tab" data-tab="roulette"><span class="ico">🎡</span><span>Ruleta</span></button>
+  <button class="tab" data-tab="dice"><span class="ico">🎲</span><span>Dados</span></button>
+  <button class="tab" data-tab="bj"><span class="ico">🃏</span><span>Blackjack</span></button>
+  <button class="tab" data-tab="sports"><span class="ico">⚽</span><span>Deportes</span></button>
+  <button class="tab" data-tab="history"><span class="ico">🕘</span><span>Historial</span></button>
+</nav>
+
+<main>
+  <section id="tab-home" class="tab-page on">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">● Fichas ficticias · sin dinero real</span>
+        <h2>Divierte en la <span class="gold">ruleta</span></h2>
+        <p>Cinco juegos, tablas claras y pagos que puedes calcular. Empieza con 1.000 fichas y recarga cuando necesites.</p>
+        <div class="hero-cta">
+          <button class="btn primary big" data-goto="slots" style="max-width:260px">🎰 Jugar tragamonedas</button>
+          <button class="btn ghost big" data-goto="roulette" style="max-width:220px">🎡 Ver ruleta</button>
+        </div>
+        <div class="hero-stats">
+          <div><strong>5</strong><span>juegos</span></div>
+          <div><strong>91–99%</strong><span>RTP</span></div>
+          <div><strong>100%</strong><span>ficticio</span></div>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-ring"></div>
+        <div class="art-slot">🎰</div>
+        <div class="float f1">🎲</div>
+        <div class="float f2">🃏</div>
+        <div class="float f3">⭐</div>
+        <div class="art-chip">1.000 fichas</div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>Elige tu juego</h2>
+      <p>Toca una tarjeta para entrar a la mesa.</p>
+    </div>
+    <div class="game-grid">
+      <button class="game-card" data-goto="slots">
+        <span class="game-icon">🎰</span>
+        <h3>Tragamonedas</h3>
+        <p>Tres ruedas, jackpot hasta 26x y pares que devuelven la apuesta.</p>
+        <span class="tag">RTP 91,2%</span>
+        <span class="go">Jugar →</span>
+      </button>
+      <button class="game-card" data-goto="roulette">
+        <span class="game-icon">🎡</span>
+        <h3>Ruleta</h3>
+        <p>0 y 00, números, colores, paridad y rangos. La ruleta americana.</p>
+        <span class="tag">RTP 94,74%</span>
+        <span class="go">Jugar →</span>
+      </button>
+      <button class="game-card" data-goto="dice">
+        <span class="game-icon">🎲</span>
+        <h3>Dados</h3>
+        <p>Un d100: elige “mayor que” o “menor que” y ajusta la zona.</p>
+        <span class="tag">RTP 95,0%</span>
+        <span class="go">Jugar →</span>
+      </button>
+      <button class="game-card" data-goto="bj">
+        <span class="game-icon">🃏</span>
+        <h3>Blackjack</h3>
+        <p>Llega a 21 sin pasarte. Blackjack paga 6:5 y la banca se planta en 17.</p>
+        <span class="tag">≈98% RTP</span>
+        <span class="go">Jugar →</span>
+      </button>
+      <button class="game-card" data-goto="sports">
+        <span class="game-icon">⚽</span>
+        <h3>Deportes</h3>
+        <p>Seis partidos, cuotas 1/X/2 y una jornada para resolver.</p>
+        <span class="tag">Margen 10%</span>
+        <span class="go">Jugar →</span>
+      </button>
+    </div>
+
+    <div class="info-grid">
+      <div class="panel">
+        <h3>Cómo funciona</h3>
+        <ol class="steps">
+          <li><b>1. Elige</b> un juego y una apuesta.</li>
+          <li><b>2. Juega</b> y revisa el resultado.</li>
+          <li><b>3. Recarga</b> 1.000 fichas cuando te quede poco saldo.</li>
+        </ol>
+        <p class="muted small" style="margin:14px 0 0">Tu saldo y tu historial se guardan en este equipo aunque reinicies el servidor.</p>
+      </div>
+      <div class="panel">
+        <h3>Transparencia de pagos</h3>
+        <table class="mini-table">
+          <thead><tr><th>Juego</th><th>RTP</th><th>Casa</th></tr></thead>
+          <tbody>
+            <tr><td>Tragamonedas</td><td>91,2%</td><td>8,8%</td></tr>
+            <tr><td>Ruleta americana</td><td>94,74%</td><td>5,26%</td></tr>
+            <tr><td>Dados</td><td>95,0%</td><td>5,0%</td></tr>
+            <tr><td>Blackjack 6:5</td><td>≈97,8%</td><td>≈2,2%</td></tr>
+            <tr><td>Deportes</td><td>≈90,9%</td><td>≈9,1%</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small" style="margin:12px 0 0">Los RTP son teóricos por apuesta. Blackjack con estrategia básica y las reglas indicadas; no se permite dividir.</p>
+      </div>
+    </div>
+
+    <div class="panel welcome">
+      <div>
+        <h3 style="margin:0 0 4px">¿Listo para apostar?</h3>
+        <p style="margin:0">Empieza por la tragamonedas o la ruleta. Recarga 1.000 fichas cuando necesites.</p>
+      </div>
+      <button class="btn primary" data-goto="slots">Jugar ahora →</button>
+    </div>
+  </section>
+
+  <section id="tab-slots" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Tragamonedas</h2>
+        <p>Tres ruedas. Tres iguales pagan de 3x a 26x; dos iguales devuelven la apuesta.</p>
+      </div>
+      <span class="badge">RTP 91,2%</span>
+    </div>
+    <div class="game-layout">
+      <div class="panel" style="padding:26px">
+        <div class="reels" id="reels" aria-live="polite">
+          <div class="reel"><span class="sym">🍒</span></div>
+          <div class="reel"><span class="sym">🍋</span></div>
+          <div class="reel"><span class="sym">🔔</span></div>
+        </div>
+        <div class="result-line" id="slotsMsg">Pulsa “Girar” para empezar.</div>
+        <details class="paytable">
+          <summary>Tabla de pagos</summary>
+          <div class="pay-grid" id="slotsPay"></div>
+        </details>
+      </div>
+      <aside class="panel controls">
+        <h3>Tu apuesta</h3>
+        <label for="slotsBet">Apuesta (fichas)</label>
+        <input type="number" id="slotsBet" min="1" step="1" value="10">
+        <div class="quick-bets">
+          <button class="chip" data-setbet="slots" data-value="5">5</button>
+          <button class="chip active" data-setbet="slots" data-value="10">10</button>
+          <button class="chip" data-setbet="slots" data-value="50">50</button>
+          <button class="chip" data-setbet="slots" data-value="100">100</button>
+        </div>
+        <button class="btn primary big" id="spinBtn">🎰 Girar</button>
+        <div class="control-note">La casa se queda el 8,8% a largo plazo. Los pagos incluyen la apuesta.</div>
+        <div class="mini-history">
+          <h4>Últimas tiradas</h4>
+          <div class="chips" id="slotsHistory"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-roulette" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Ruleta</h2>
+        <p>Ruleta americana: 0 y 00. Número pleno 36x; color, paridad y rango 2x.</p>
+      </div>
+      <span class="badge">RTP 94,74%</span>
+    </div>
+    <div class="roulette-layout">
+      <div class="panel roulette-board">
+        <div class="result-strip">
+          <div class="roulette-wheel" id="rouletteWheel"></div>
+          <div class="roulette-text">
+            <strong id="rouletteResult">Esperando giro</strong>
+            <span id="roulettePayout">Selecciona una apuesta</span>
+          </div>
+        </div>
+        <div id="rouletteGrid"></div>
+        <div id="rouletteOutside" class="outside-bets"></div>
+        <div class="last-results" id="rouletteLast"></div>
+      </div>
+      <aside class="panel controls">
+        <h3>Tu apuesta</h3>
+        <label for="rouletteBet">Apuesta (fichas)</label>
+        <input type="number" id="rouletteBet" min="1" step="1" value="10">
+        <div class="quick-bets">
+          <button class="chip" data-setbet="roulette" data-value="5">5</button>
+          <button class="chip active" data-setbet="roulette" data-value="10">10</button>
+          <button class="chip" data-setbet="roulette" data-value="50">50</button>
+          <button class="chip" data-setbet="roulette" data-value="100">100</button>
+        </div>
+        <button class="btn primary big" id="rouletteSpin">🎡 Girar ruleta</button>
+        <div class="control-note" id="rouletteInfo">Selecciona un número o una apuesta externa.</div>
+        <div class="control-note">La casa se queda 5,26% con 0 y 00 en la mesa.</div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-dice" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Dados</h2>
+        <p>Un d100. Elige “mayor que” o “menor que” y ajusta la zona para cambiar la probabilidad y la paga.</p>
+      </div>
+      <span class="badge">RTP 95,0%</span>
+    </div>
+    <div class="game-layout">
+      <div class="panel dice-stage">
+        <div class="die-big" id="diceDie">🎲</div>
+        <div class="dice-value" id="diceValue">—</div>
+        <div class="track" id="diceTrack">
+          <div class="win-zone" id="diceWinZone"></div>
+          <div class="target-marker" id="diceTargetMarker"></div>
+          <div class="result-marker" id="diceResultMarker"></div>
+        </div>
+        <div class="dice-scale"><span>1</span><span>50</span><span>100</span></div>
+        <div class="dice-stats">
+          <div class="stat-box"><span>Probabilidad de ganar</span><strong id="diceProb">50%</strong></div>
+          <div class="stat-box"><span>Pago por apuesta</span><strong id="dicePayout">1.90x</strong></div>
+        </div>
+        <div class="result-line" id="diceMsg">Ajusta el objetivo y pulsa “Tirar”.</div>
+      </div>
+      <aside class="panel controls">
+        <h3>Tu apuesta</h3>
+        <label for="diceBet">Apuesta (fichas)</label>
+        <input type="number" id="diceBet" min="1" step="1" value="10">
+        <div class="quick-bets">
+          <button class="chip" data-setbet="dice" data-value="5">5</button>
+          <button class="chip active" data-setbet="dice" data-value="10">10</button>
+          <button class="chip" data-setbet="dice" data-value="50">50</button>
+          <button class="chip" data-setbet="dice" data-value="100">100</button>
+        </div>
+        <label>Modo</label>
+        <div class="mode-toggle">
+          <button class="chip active" id="diceModeOver">Mayor que</button>
+          <button class="chip" id="diceModeUnder">Menor que</button>
+        </div>
+        <label for="diceTarget">Objetivo: <span id="diceTargetLabel">50</span></label>
+        <input type="range" id="diceTarget" min="10" max="90" value="50">
+        <div class="game-timer" id="diceTimer" hidden>
+          <span class="timer-icon">⏱</span>
+          <span id="diceTimerText">1:00</span>
+          <div class="timer-bar"><i id="diceTimerBar"></i></div>
+        </div>
+        <button class="btn primary big" id="diceRoll">🎲 Tirar</button>
+        <div class="control-note">Paga 95 / probabilidad. La casa se queda 5,0% a largo plazo.</div>
+        <div class="mini-history">
+          <h4>Últimos tiros</h4>
+          <div class="chips" id="diceLast"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-bj" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Blackjack</h2>
+        <p>Llega a 21 sin pasarte. Blackjack paga 6:5; la banca se planta en 17. No se permite dividir.</p>
+      </div>
+      <span class="badge">≈98% RTP</span>
+    </div>
+    <div class="game-layout">
+      <div class="panel bj-table">
+        <div class="bj-row">
+          <div>
+            <div class="hand-label">Banca</div>
+            <div class="hand-total" id="dealerTotal">—</div>
+          </div>
+          <div class="cards" id="dealerCards"></div>
+        </div>
+        <div class="bj-divider"></div>
+        <div class="bj-row">
+          <div>
+            <div class="hand-label">Tú</div>
+            <div class="hand-total" id="playerTotal">—</div>
+          </div>
+          <div class="cards" id="playerCards"></div>
+        </div>
+        <div class="bj-msg" id="bjMsg">Pulsa “Repartir” para empezar.</div>
+        <div class="game-timer" id="bjTimer" hidden>
+          <span class="timer-icon">⏱</span>
+          <span id="bjTimerText">1:00</span>
+          <div class="timer-bar"><i id="bjTimerBar"></i></div>
+        </div>
+        <div class="bj-actions">
+          <button class="btn primary" id="dealBtn">Repartir</button>
+          <button class="btn ghost" id="hitBtn" disabled>Pedir</button>
+          <button class="btn ghost" id="standBtn" disabled>Plantarse</button>
+          <button class="btn ghost" id="doubleBtn" disabled>Doblar</button>
+        </div>
+      </div>
+      <aside class="panel controls">
+        <h3>Tu apuesta</h3>
+        <label for="bjBet">Apuesta (fichas)</label>
+        <input type="number" id="bjBet" min="1" step="1" value="10">
+        <div class="quick-bets">
+          <button class="chip" data-setbet="bj" data-value="5">5</button>
+          <button class="chip active" data-setbet="bj" data-value="10">10</button>
+          <button class="chip" data-setbet="bj" data-value="50">50</button>
+          <button class="chip" data-setbet="bj" data-value="100">100</button>
+        </div>
+        <div class="mini-history">
+          <h4>Última mano</h4>
+          <div class="chips" id="bjHistory"></div>
+        </div>
+        <div class="control-note" style="margin-top:16px">
+          <strong>Reglas:</strong> blackjack 6:5, banca 17, sin dividir. Doblo solo con 9, 10 u 11 y dos cartas.
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-sports" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Apuestas deportivas</h2>
+        <p>Seis partidos. Elige 1 (local), X (empate) o 2 (visitante), confirma tus apuestas y luego revela la jornada.</p>
+      </div>
+      <button class="btn ghost" id="newRoundBtn">Nueva jornada</button>
+    </div>
+    <div class="sports-layout">
+      <div>
+        <div id="matchesList" class="matches"></div>
+        <div id="resultsPanel"></div>
+        <div class="panel bets-table-wrap">
+          <h3>Tus apuestas</h3>
+          <div class="table-wrap">
+            <table class="data" id="betsTable"></table>
+          </div>
+        </div>
+      </div>
+      <aside class="panel slip">
+        <h3>Apuesta</h3>
+        <label for="betStake">Apuesta por selección</label>
+        <input type="number" id="betStake" min="1" step="1" value="10">
+        <div id="slipList" class="slip-list"></div>
+        <div class="slip-total"><span>Total</span><span id="slipTotal">0</span></div>
+        <button class="btn primary" id="confirmBtn">Confirmar apuestas</button>
+        <button class="btn ghost" id="revealBtn">Revelar jornada</button>
+        <button class="btn ghost small" id="cancelBtn">Cancelar apuestas pendientes</button>
+        <div id="sportsMsg" class="small-note">Elige cuotas y confirma. Luego revela la jornada.</div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-history" class="tab-page">
+    <div class="page-head">
+      <div>
+        <h2>Historial</h2>
+        <p>Tus últimas jugadas y el resumen de la sesión. Las recargas aparecen, pero no cuentan en el neto de apuestas.</p>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><span>Total apostado</span><strong id="statWagered">0</strong></div>
+      <div class="stat-card"><span>Total retornado</span><strong id="statReturned">0</strong></div>
+      <div class="stat-card"><span>Neto de apuestas</span><strong id="statNet">0</strong></div>
+      <div class="stat-card"><span>Apuestas registradas</span><strong id="statCount">0</strong></div>
+    </div>
+    <div class="panel">
+      <h3>Movimientos</h3>
+      <div class="table-wrap">
+        <table class="data" id="historyTable"></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>Casino Dorado · fichas ficticias · sin dinero real · Juega con responsabilidad.</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="winOverlay" class="win-overlay" hidden>
+  <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="big" id="winTitle">¡Ganaste!</div>
+    <p style="font-size:22px;margin:10px  0 0">+<span id="winAmount">0</span> fichas</p>
+    <button class="btn primary" id="winClose">Seguir jugando</button>
+    <button class="btn ghost" id="winHistory" style="margin-left:8px">Ver historial</button>
+  </div>
+</div>
+
+<div id="confetti" class="confetti" aria-hidden="true"></div>
+
+<script>
+(async () => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const SLOT_SYMS = ['🍒', '🍋', '🔔', '⭐', '7️⃣'];
+  const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+  const PICK_TEXT = { '1': '1 · Local', 'X': 'X · Empate', '2': '2 · Visitante' };
+  const PICK_SHORT = { '1': '1', 'X': 'X', '2': '2' };
+  const RESULT_TEXT = { '1': 'Gana el local', 'X': 'Empate', '2': 'Gana el visitante' };
+  const FALLBACK_PAY = [
+    { symbol: '🍒', mult: 3 }, { symbol: '🍋', mult: 5 }, { symbol: '🔔', mult: 8 },
+    { symbol: '⭐', mult: 12 }, { symbol: '7️⃣', mult: 26 }
+  ];
+
+  let state = null;
+  let currentTab = 'home';
+  let soundOn = true;
+  let audioCtx = null;
+  const picks = {};
+  let rouletteSel = { type: 'numero', value: '7' };
+  let diceMode = 'over';
+  let diceTarget = 50;
+  let rouletteLast = [];
+  let diceLast = [];
+  let spinning = false;
+  let rolling = false;
+  let bjBusy = false;
+  let sportsBusy = false;
+  let reloadBusy = false;
+  let bjCooldownUntil = 0;
+  let bjTimer = null;
+  let diceTimer = null;
+  let sportsCooldownUntil = 0;
+  let reloadCooldownUntil = 0;
+  let toastTimer = null;
+
+  // ---------------------------------------------------------------- sonido
+  function audioContext() {
+    if (!soundOn) return null;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur = 0.08, type = 'sine', gain = 0.025) {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.value = gain;
+    osc.connect(g);
+    g.connect(ctx.destination);
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+  function sfx(kind) {
+    if (kind === 'click') tone(420, 0.05, 'square', 0.012);
+    else if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.03), i * 90));
+    else if (kind === 'bigwin') [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.24, 'triangle', 0.035), i * 110));
+    else if (kind === 'lose') tone(170, 0.2, 'sawtooth', 0.012);
+  }
+
+  // ---------------------------------------------------------------- utilidades
+  function toast(msg, type = '') {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3600);
+  }
+
+  function confetti(count = 80) {
+    const box = $('confetti');
+    if (!box || box.childElementCount > 0) return;
+    const colors = ['#d4af37', '#f2d98a', '#6fd39a', '#f4ead6', '#ff8b8b', '#7cc7ff'];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('i');
+      p.style.left = (Math.random() * 100) + 'vw';
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.animationDelay = (Math.random() * 0.35) + 's';
+      box.appendChild(p);
+    }
+    setTimeout(() => { box.innerHTML = ''; }, 2600);
+  }
+
+  function countUp(el, target, dur = 900) {
+    const start = performance.now();
+    const tick = () => {
+      const p = Math.min(1, (performance.now() - start) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(Math.round(target * e));
+      if (p < 1) setTimeout(tick, 16);
+      else el.textContent = fmt(target);
+    };
+    tick();
+  }
+
+  function showWin(amount, big = false) {
+    const overlay = $('winOverlay');
+    overlay.classList.remove('is-big');
+    $('winTitle').textContent = big ? '¡JACKPOT!' : '¡Ganaste!';
+    if (big) {
+      $('winAmount').textContent = '0';
+      countUp($('winAmount'), amount, 900);
+      const box = $('confetti');
+      if (box) box.innerHTML = '';
+      confetti(220);
+      sfx('bigwin');
+      overlay.hidden = false;
+      overlay.classList.add('is-big');
+    } else {
+      $('winAmount').textContent = fmt(amount);
+      overlay.hidden = false;
+      confetti(50);
+      sfx('win');
+    }
+  }
+
+  function closeWin() {
+    $('winOverlay').hidden = true;
+    $('winOverlay').classList.remove('is-big');
+  }
+
+  window.showWin = showWin;
+
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // ---------------------------------------------------------------- API
+  async function api(path, body) {
+    const res = await fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (data.state) state = data.state;
+    if (!res.ok) throw new Error(data.error || 'No se pudo completar la jugada.');
+    return data;
+  }
+
+  async function refresh() {
+    const res = await fetch('/api/state');
+    if (!res.ok) throw new Error('No se pudo cargar el estado.');
+    state = await res.json();
+    renderAll();
+  }
+
+  // ---------------------------------------------------------------- pestañas
+  function showTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.tab-page').forEach((p) => p.classList.toggle('on', p.id === 'tab-' + name));
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    if (name === 'sports') renderSports();
+    if (name === 'bj') renderBlackjack();
+    if (name === 'history') renderHistory();
+    if (name === 'slots') renderSlotsHistory();
+    if (name === 'roulette') renderRouletteSelection();
+    if (name === 'dice') {
+      renderDiceStatic();
+      startDiceTimer();
+    }
+    try { history.replaceState(null, '', '#' + name); } catch (e) { /* noop */ }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.addEventListener('click', () => { sfx('click'); showTab(b.dataset.tab); });
+  });
+  document.querySelectorAll('[data-goto]').forEach((b) => {
+    b.addEventListener('click', () => { sfx('click'); showTab(b.dataset.goto); });
+  });
+
+  // ---------------------------------------------------------------- render global
+  function renderAll() {
+    renderBalance();
+    renderSlotsPay();
+    renderSlotsHistory();
+    renderRouletteLast();
+    renderDiceLast();
+    renderBlackjack();
+    renderSports();
+    renderHistory();
+  }
+
+  function renderBalance() {
+    const el = $('balance');
+    if (!state) { el.textContent = '—'; return; }
+    const old = Number(el.dataset.value || 0);
+    el.textContent = fmt(state.balance);
+    el.dataset.value = state.balance;
+    if (old && Math.abs(state.balance - old) > 0.001) {
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }
+  }
+
+  function renderSlotsPay() {
+    const rows = (state && state.paytable && state.paytable.length ? state.paytable : FALLBACK_PAY)
+      .map((p) => `<div class="pay-cell"><span class="sym">${esc(p.symbol)}</span><span class="mult">${p.mult}x</span></div>`)
+      .join('');
+    $('slotsPay').innerHTML = rows + '<div class="pay-cell note">Dos iguales: 1x (devuelve la apuesta). Sin coincidencia: 0.</div>';
+  }
+
+  function renderSlotsHistory() {
+    const rows = (state ? state.history : []).filter((h) => h.game === 'Tragamonedas').slice(0, 8).reverse();
+    $('slotsHistory').innerHTML = rows.length
+      ? rows.map((h) => `<span class="chip small-chip">${esc(h.detail)} · ${h.profit >= 0 ? '+' : ''}${fmt(h.profit)}</span>`).join('')
+      : '<span class="muted small">Aún no hay tiradas.</span>';
+  }
+
+  function renderRouletteLast() {
+    $('rouletteLast').innerHTML = rouletteLast.length
+      ? rouletteLast.map((r) => {
+          const cls = r.color === 'rojo' ? 'red' : r.color === 'negro' ? 'black' : 'green';
+          return `<span class="chip small-chip ${cls}">${esc(String(r.number))}</span>`;
+        }).join('')
+      : '<span class="muted small">Aún no hay giros.</span>';
+  }
+
+  function renderDiceLast() {
+    $('diceLast').innerHTML = diceLast.length
+      ? diceLast.map((r) => `<span class="chip small-chip">${r.mode === 'over' ? '>' : '<'} ${r.target} = ${r.roll} · ${r.profit >= 0 ? '+' : ''}${fmt(r.profit)}</span>`).join('')
+      : '<span class="muted small">Aún no hay tiros.</span>';
+  }
+
+  // ---------------------------------------------------------------- tragamonedas
+  $('spinBtn').addEventListener('click', async () => {
+    if (spinning) return;
+    const bet = Number($('slotsBet').value);
+    if (!Number.isFinite(bet) || bet <= 0) { toast('La apuesta debe ser mayor que 0.', 'error'); return; }
+    if (bet > state.balance) { toast('Saldo insuficiente.', 'error'); return; }
+    spinning = true;
+    $('spinBtn').disabled = true;
+    $('reels').classList.add('spinning');
+    const syms = Array.from(document.querySelectorAll('#reels .sym'));
+    const started = Date.now();
+    const spinTimer = setInterval(() => {
+      syms.forEach((s) => { s.textContent = SLOT_SYMS[Math.floor(Math.random() * SLOT_SYMS.length)]; });
+    }, 90);
+
+    let final = null;
+    try {
+      final = await api('slots', { bet });
+    } catch (e) {
+      clearInterval(spinTimer);
+      $('reels').classList.remove('spinning');
+      $('spinBtn').disabled = false;
+      spinning = false;
+      const msg = $('slotsMsg');
+      msg.textContent = e.message;
+      msg.className = 'result-line lose';
+      return;
+    }
+    clearInterval(spinTimer);
+    const elapsed = Date.now() - started;
+    if (elapsed < 800) await wait(800 - elapsed);
+
+    $('reels').classList.remove('spinning');
+    final.reels.forEach((r, i) => {
+      const reel = document.querySelectorAll('#reels .reel')[i];
+      reel.querySelector('.sym').textContent = r;
+      reel.classList.remove('pop');
+      void reel.offsetWidth;
+      reel.classList.add('pop');
+    });
+
+    const win = final.win;
+    const profit = final.profit;
+    const msg = $('slotsMsg');
+    if (win > 0) {
+      if (win > bet) {
+        msg.textContent = win >= bet * 10 ? `¡JACKPOT! +${fmt(profit)} fichas` : `¡Ganaste +${fmt(profit)} fichas netos!`;
+        msg.className = 'result-line win';
+        if (win >= bet * 5) showWin(profit, win >= bet * 10);
+        else { confetti(40); sfx('win'); }
+      } else {
+        msg.textContent = 'Dos iguales: devuelves tu apuesta.';
+        msg.className = 'result-line push';
+        sfx('click');
+      }
+    } else {
+      msg.textContent = `Sin ganancia. Perdiste ${fmt(bet)} fichas.`;
+      msg.className = 'result-line lose';
+      sfx('lose');
+    }
+    $('spinBtn').disabled = false;
+    spinning = false;
+    renderAll();
+  });
+
+  document.querySelectorAll('[data-setbet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const game = btn.dataset.setbet;
+      $(game + 'Bet').value = btn.dataset.value;
+      document.querySelectorAll(`[data-setbet="${game}"]`).forEach((b) => b.classList.toggle('active', b === btn));
+      sfx('click');
+    });
+  });
+
+  // ---------------------------------------------------------------- ruleta
+  const ROULETTE_WHEEL = ['0','28','9','26','30','11','7','20','32','17','5','22','34','15','3','24','36','13','1','00','27','10','25','29','12','8','19','31','18','6','21','33','16','4','23','35','14','2'];
+  const ROULETTE_POCKET_INDEX = Object.fromEntries(ROULETTE_WHEEL.map((p, i) => [String(p), i]));
+  const ROULETTE_SEG = 360 / ROULETTE_WHEEL.length;
+  const ROULETTE_SPIN_MS = 4200;
+  let rouletteWheelAngle = 0;
+
+  function wheelPoint(cx, cy, r, deg) {
+    const a = (deg * Math.PI) / 180;
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  }
+
+  function buildRouletteWheel() {
+    const wedges = [];
+    const labels = [];
+    ROULETTE_WHEEL.forEach((pocket, i) => {
+      const start = -90 + i * ROULETTE_SEG;
+      const end = start + ROULETTE_SEG;
+      const a = wheelPoint(150, 150, 132, start);
+      const b = wheelPoint(150, 150, 132, end);
+      const isGreen = pocket === '0' || pocket === '00';
+      const isRed = !isGreen && RED_NUMBERS.has(Number(pocket));
+      const fill = isGreen ? '#1b6b45' : isRed ? '#b12b3a' : '#1b211e';
+      wedges.push(`<path d="M150 150 L${a.x.toFixed(2)} ${a.y.toFixed(2)} A132 132 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)} Z" fill="${fill}" stroke="#07110d" stroke-width="1"/>`);
+      const mid = start + ROULETTE_SEG / 2;
+      const p = wheelPoint(150, 150, 111, mid);
+      labels.push(`<text x="${p.x.toFixed(2)}" y="${p.y.toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="#f4efe1" font-size="9" font-weight="800" transform="rotate(${mid.toFixed(2)} ${p.x.toFixed(2)} ${p.y.toFixed(2)})">${pocket}</text>`);
+    });
+    const svg = `<svg class="wheel-svg" viewBox="0 0 300 300" role="img" aria-label="Ruleta americana con 38 casilleros">
+      <defs>
+        <radialGradient id="wheelGold" cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stop-color="#f4d98a"/>
+          <stop offset="55%" stop-color="#d4af37"/>
+          <stop offset="100%" stop-color="#8a6a1f"/>
+        </radialGradient>
+        <radialGradient id="wheelFace" cx="40%" cy="35%" r="80%">
+          <stop offset="0%" stop-color="#123024"/>
+          <stop offset="100%" stop-color="#07110d"/>
+        </radialGradient>
+      </defs>
+      <circle cx="150" cy="150" r="141" fill="url(#wheelFace)" stroke="url(#wheelGold)" stroke-width="5"/>
+      <g class="wheel-rotor" id="rouletteRotor">${wedges.join('')}${labels.join('')}</g>
+      <circle cx="150" cy="150" r="38" fill="#0b1a14" stroke="url(#wheelGold)" stroke-width="3"/>
+      <text x="150" y="156" text-anchor="middle" fill="#d4af37" font-size="20" font-weight="900">R</text>
+      <path class="wheel-pointer" d="M150 2 L164 20 L136 20 Z" fill="#d4af37"/>
+      <circle class="wheel-ball" id="rouletteBall" cx="150" cy="21" r="6.5" fill="#f7e7b0" stroke="#8a6a1f" stroke-width="2"/>
+    </svg>`;
+    $('rouletteWheel').innerHTML = svg;
+    const rotor = $('rouletteRotor');
+    if (rotor) rotor.style.transform = 'rotate(0deg)';
+    rouletteWheelAngle = 0;
+  }
+
+  function buildRoulette() {
+    const cell = (n) => {
+      const cls = RED_NUMBERS.has(n) ? 'red' : 'black';
+      return `<button class="cell ${cls}" data-num="${n}">${n}</button>`;
+    };
+    let html = '<div class="roulette-grid double-col">';
+    html += '<button class="cell green" data-num="0">0</button>';
+    html += '<button class="cell green" data-num="00">00</button>';
+    html += '</div>';
+    html += '<div class="roulette-grid">';
+    for (let n = 1; n <= 27; n++) html += cell(n);
+    html += '</div>';
+    html += '<div class="roulette-grid roulette-extra">';
+    for (let n = 28; n <= 36; n++) html += cell(n);
+    html += '</div>';
+    $('rouletteGrid').innerHTML = html;
+
+    const outside = [
+      { type: 'color', value: 'rojo', label: 'Rojo', small: '2x' },
+      { type: 'color', value: 'negro', label: 'Negro', small: '2x' },
+      { type: 'paridad', value: 'par', label: 'Par', small: '2x' },
+      { type: 'paridad', value: 'impar', label: 'Impar', small: '2x' },
+      { type: 'rango', value: 'bajo', label: '1-18', small: '2x' },
+      { type: 'rango', value: 'alto', label: '19-36', small: '2x' }
+    ];
+    $('rouletteOutside').innerHTML = outside.map((o) =>
+      `<button class="outside" data-type="${o.type}" data-value="${o.value}"><span>${o.label}</span><small>${o.small}</small></button>`
+    ).join('');
+    buildRouletteWheel();
+    renderRouletteSelection();
+  }
+
+  function selectionLabel(sel) {
+    if (sel.type === 'numero') return 'Número ' + sel.value;
+    if (sel.type === 'color') return sel.value === 'rojo' ? 'Rojo' : 'Negro';
+    if (sel.type === 'paridad') return sel.value === 'par' ? 'Par' : 'Impar';
+    return sel.value === 'bajo' ? '1-18' : '19-36';
+  }
+
+  function renderRouletteSelection() {
+    document.querySelectorAll('#rouletteGrid .cell, #rouletteOutside .outside').forEach((el) => {
+      let selected = false;
+      if (el.dataset.num !== undefined) selected = String(el.dataset.num) === String(rouletteSel.value);
+      else selected = el.dataset.type === rouletteSel.type && el.dataset.value === rouletteSel.value;
+      el.classList.toggle('selected', selected);
+    });
+    const payout = rouletteSel.type === 'numero' ? 36 : 2;
+    $('rouletteInfo').textContent = `${selectionLabel(rouletteSel)} · paga ${payout}x`;
+  }
+
+  function selectRoulette(type, value) {
+    rouletteSel = { type, value };
+    renderRouletteSelection();
+    sfx('click');
+  }
+
+  document.addEventListener('click', (e) => {
+    const cell = e.target.closest('#rouletteGrid .cell');
+    if (cell) { selectRoulette('numero', cell.dataset.num); return; }
+    const out = e.target.closest('#rouletteOutside .outside');
+    if (out) selectRoulette(out.dataset.type, out.dataset.value);
+  });
+
+  $('rouletteSpin').addEventListener('click', async () => {
+    if (rolling) return;
+    const bet = Number($('rouletteBet').value);
+    if (!Number.isFinite(bet) || bet <= 0) { toast('La apuesta debe ser mayor que 0.', 'error'); return; }
+    if (bet > state.balance) { toast('Saldo insuficiente.', 'error'); return; }
+    rolling = true;
+    $('rouletteSpin').disabled = true;
+    const wheel = $('rouletteWheel');
+    const rotor = $('rouletteRotor');
+    const result = $('rouletteResult');
+    const payout = $('roulettePayout');
+    wheel.classList.add('spinning');
+    result.textContent = 'Girando...';
+    payout.textContent = 'La ruleta está en movimiento';
+
+    let res = null;
+    try {
+      res = await api('roulette', { bet, type: rouletteSel.type, value: rouletteSel.value });
+    } catch (e) {
+      wheel.classList.remove('spinning');
+      $('rouletteSpin').disabled = false;
+      rolling = false;
+      result.textContent = e.message;
+      payout.textContent = 'Intenta de nuevo.';
+      return;
+    }
+
+    const idx = ROULETTE_POCKET_INDEX[String(res.number)];
+    if (idx === undefined) {
+      wheel.classList.remove('spinning');
+      $('rouletteSpin').disabled = false;
+      rolling = false;
+      result.textContent = `Salió ${res.number} · ${res.color}`;
+      payout.textContent = 'Resultado no mapeado en la ruleta.';
+      return;
+    }
+
+    const targetMod = ((-(idx + 0.5) * ROULETTE_SEG) % 360 + 360) % 360;
+    const currentMod = ((rouletteWheelAngle % 360) + 360) % 360;
+    const delta = (targetMod - currentMod + 360) % 360;
+    const turns = 6 + Math.floor(Math.random() * 3);
+    const next = rouletteWheelAngle + turns * 360 + (delta === 0 ? 360 : delta);
+    rouletteWheelAngle = next;
+    rotor.style.transition = `transform ${ROULETTE_SPIN_MS}ms cubic-bezier(.12,.78,.2,1)`;
+    rotor.style.transform = `rotate(${next}deg)`;
+    await wait(ROULETTE_SPIN_MS);
+
+    wheel.classList.remove('spinning');
+    $('rouletteSpin').disabled = false;
+    rolling = false;
+
+    document.querySelectorAll('#rouletteGrid .cell').forEach((c) => {
+      c.classList.toggle('winner', String(c.dataset.num) === String(res.number));
+    });
+    result.textContent = `Salió ${res.number} · ${res.color}`;
+    payout.textContent = res.win > 0 ? `¡Tocado! Paga ${res.payout}x · +${fmt(res.profit)} fichas` : `No tocó · -${fmt(bet)} fichas`;
+
+    const win = res.win > 0;
+    if (win) {
+      if (res.profit >= bet * 5) showWin(res.profit, res.profit >= bet * 10);
+      else { confetti(40); sfx('win'); }
+    } else {
+      sfx('lose');
+    }
+
+    rouletteLast.unshift({ number: res.number, color: res.color, profit: res.profit });
+    rouletteLast = rouletteLast.slice(0, 10);
+    renderRouletteLast();
+    renderAll();
+  });
+
+  // ---------------------------------------------------------------- dados
+  function renderDiceStatic() {
+    const chance = diceMode === 'over' ? 100 - diceTarget : diceTarget - 1;
+    const mult = 95 / chance;
+    const winLeft = diceMode === 'over' ? diceTarget / 100 * 100 : 0;
+    const winWidth = diceMode === 'over' ? 100 - diceTarget : chance;
+    $('diceWinZone').style.left = winLeft + '%';
+    $('diceWinZone').style.width = winWidth + '%';
+    $('diceTargetMarker').style.left = diceTarget + '%';
+    $('diceResultMarker').style.left = diceTarget + '%';
+    $('diceTargetLabel').textContent = diceTarget;
+    $('diceProb').textContent = chance + '%';
+    $('dicePayout').textContent = mult.toFixed(2) + 'x';
+    $('diceModeOver').classList.toggle('active', diceMode === 'over');
+    $('diceModeUnder').classList.toggle('active', diceMode === 'under');
+  }
+
+  $('diceModeOver').addEventListener('click', () => { diceMode = 'over'; renderDiceStatic(); sfx('click'); });
+  $('diceModeUnder').addEventListener('click', () => { diceMode = 'under'; renderDiceStatic(); sfx('click'); });
+  $('diceTarget').addEventListener('input', (e) => { diceTarget = Number(e.target.value); renderDiceStatic(); });
+
+  $('diceRoll').addEventListener('click', async () => {
+    if (rolling) return;
+    const bet = Number($('diceBet').value);
+    if (!Number.isFinite(bet) || bet <= 0) { toast('La apuesta debe ser mayor que 0.', 'error'); return; }
+    if (bet > state.balance) { toast('Saldo insuficiente.', 'error'); return; }
+    clearGameTimer('dice');
+    rolling = true;
+    $('diceRoll').disabled = true;
+    $('diceDie').classList.add('rolling');
+    $('diceValue').textContent = '...';
+    $('diceMsg').textContent = 'Tirando...';
+    $('diceMsg').className = 'result-line';
+
+    const started = Date.now();
+    const rollTimer = setInterval(() => {
+      $('diceValue').textContent = String(Math.floor(Math.random() * 100) + 1);
+      $('diceResultMarker').style.left = (Math.random() * 100) + '%';
+    }, 90);
+
+    let res = null;
+    try {
+      res = await api('dice', { bet, mode: diceMode, target: diceTarget });
+    } catch (e) {
+      clearInterval(rollTimer);
+      $('diceDie').classList.remove('rolling');
+      $('diceRoll').disabled = false;
+      rolling = false;
+      $('diceMsg').textContent = e.message;
+      $('diceMsg').className = 'result-line lose';
+      return;
+    }
+    clearInterval(rollTimer);
+    const elapsed = Date.now() - started;
+    if (elapsed < 900) await wait(900 - elapsed);
+
+    $('diceDie').classList.remove('rolling');
+    $('diceRoll').disabled = false;
+    rolling = false;
+    $('diceValue').textContent = res.roll;
+    $('diceResultMarker').style.left = res.roll + '%';
+    const win = res.win > 0;
+    $('diceMsg').textContent = win
+      ? `¡Ganaste ${fmt(res.profit)} fichas! (${res.mult.toFixed(2)}x)`
+      : `Salió ${res.roll}. Perdiste ${fmt(bet)} fichas.`;
+    $('diceMsg').className = 'result-line ' + (win ? 'win' : 'lose');
+    if (win) {
+      if (res.profit >= bet * 5) showWin(res.profit, res.profit >= bet * 10);
+      else { confetti(40); sfx('win'); }
+    } else {
+      sfx('lose');
+    }
+    diceLast.unshift({ roll: res.roll, target: diceTarget, mode: diceMode, profit: res.profit });
+    diceLast = diceLast.slice(0, 10);
+    renderDiceLast();
+    renderAll();
+  });
+
+  // ---------------------------------------------------------------- temporizadores
+  const gameTimerSeconds = () => Math.max(1, Math.min(600, Number(window.__GAME_TIMER_SECONDS) || 60));
+  const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function clearGameTimer(kind) {
+    const t = kind === 'bj' ? bjTimer : diceTimer;
+    if (t) clearInterval(t.id);
+    if (kind === 'bj') bjTimer = null; else diceTimer = null;
+    const el = $(kind === 'bj' ? 'bjTimer' : 'diceTimer');
+    if (el) el.hidden = true;
+  }
+  function startGameTimer(kind, onExpire) {
+    clearGameTimer(kind);
+    const total = gameTimerSeconds();
+    const el = $(kind === 'bj' ? 'bjTimer' : 'diceTimer');
+    const txt = $(kind === 'bj' ? 'bjTimerText' : 'diceTimerText');
+    const bar = $(kind === 'bj' ? 'bjTimerBar' : 'diceTimerBar');
+    if (!el || !txt) return;
+    el.hidden = false;
+    const deadline = Date.now() + total * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      txt.textContent = fmtClock(left);
+      if (bar) bar.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
+      if (left <= 0) {
+        clearGameTimer(kind);
+        if (onExpire) onExpire();
+      }
+    };
+    tick();
+    const t = { id: setInterval(tick, 250) };
+    if (kind === 'bj') bjTimer = t; else diceTimer = t;
+  }
+  function ensureBjTimer() {
+    if (bjTimer) return;
+    startGameTimer('bj', () => {
+      if (state && state.bj && state.bj.active && !bjBusy) {
+        bjAction('bj/stand');
+        toast('Tiempo agotado: te plantaste.', 'info');
+      }
+    });
+  }
+  function startDiceTimer() {
+    if (diceTimer) return;
+    startGameTimer('dice', () => {
+      if (currentTab === 'dice' && !rolling) {
+        $('diceRoll').click();
+        toast('Tiempo agotado: tirado automáticamente.', 'info');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- blackjack
+  function cardHTML(card, hidden = false) {
+    if (hidden) return '<div class="card back" aria-label="Carta tapada">?</div>';
+    const rank = card;
+    const suit = card === 'A' ? '★' : '♦';
+    return `<div class="card"><span class="card-rank">${esc(rank)}</span><span class="card-suit">${suit}</span><span class="card-bottom">${esc(rank)}</span></div>`;
+  }
+
+  function renderBlackjack() {
+    const g = state ? state.bj : null;
+    const dealerCards = $('dealerCards');
+    const playerCards = $('playerCards');
+    if (!g) {
+      dealerCards.innerHTML = '';
+      playerCards.innerHTML = '';
+      $('dealerTotal').textContent = '—';
+      $('playerTotal').textContent = '—';
+      $('bjMsg').textContent = 'Pulsa “Repartir” para empezar.';
+      $('bjMsg').className = 'bj-msg';
+      $('dealBtn').disabled = false;
+      bjBusy = false;
+      clearGameTimer('bj');
+      $('hitBtn').disabled = true;
+      $('standBtn').disabled = true;
+      $('doubleBtn').disabled = true;
+      $('bjHistory').innerHTML = '<span class="muted small">Aún no hay manos.</span>';
+      return;
+    }
+    dealerCards.innerHTML = g.dealer.map((c, i) => cardHTML(c, i === 1 && g.active)).join('');
+    playerCards.innerHTML = g.player.map((c) => cardHTML(c)).join('');
+    $('dealerTotal').textContent = g.dv === null ? '?' : g.dv;
+    $('playerTotal').textContent = g.pv;
+    $('dealBtn').disabled = g.active || bjBusy;
+    $('hitBtn').disabled = !g.active || bjBusy;
+    $('standBtn').disabled = !g.active || bjBusy;
+    $('doubleBtn').disabled = !g.active || bjBusy || g.player.length !== 2 || ![9, 10, 11].includes(g.pv) || state.balance < g.bet;
+    if (g.active) ensureBjTimer(); else clearGameTimer('bj');
+
+    if (g.msg) {
+      $('bjMsg').textContent = g.msg;
+      $('bjMsg').className = 'bj-msg ' + (/Empate/.test(g.msg) ? 'push' : (/Ganas|Blackjack/.test(g.msg) ? 'win' : 'lose'));
+    } else {
+      $('bjMsg').textContent = 'Elige Pedir, Plantarse o Doblar.';
+      $('bjMsg').className = 'bj-msg';
+    }
+    const rows = (state.history || []).filter((h) => h.game === 'Blackjack').slice(0, 6).reverse();
+    $('bjHistory').innerHTML = rows.length
+      ? rows.map((h) => `<span class="chip small-chip">${esc(h.detail)} · ${h.profit >= 0 ? '+' : ''}${fmt(h.profit)}</span>`).join('')
+      : '<span class="muted small">Aún no hay manos.</span>';
+  }
+
+  async function bjAction(action, body = {}) {
+    if (bjBusy || Date.now() < bjCooldownUntil) return;
+    bjBusy = true;
+    bjCooldownUntil = Date.now() + 500;
+    $('dealBtn').disabled = true;
+    $('hitBtn').disabled = true;
+    $('standBtn').disabled = true;
+    $('doubleBtn').disabled = true;
+    try {
+      await api(action, body);
+      renderBlackjack();
+      renderAll();
+    } catch (e) {
+      toast(e.message, 'error');
+      await refresh();
+    } finally {
+      bjBusy = false;
+      renderBlackjack();
+    }
+  }
+
+  $('dealBtn').addEventListener('click', () => {
+    const bet = Number($('bjBet').value);
+    if (!Number.isFinite(bet) || bet <= 0) { toast('La apuesta debe ser mayor que 0.', 'error'); return; }
+    if (bet > state.balance) { toast('Saldo insuficiente.', 'error'); return; }
+    bjAction('bj/start', { bet });
+  });
+  $('hitBtn').addEventListener('click', () => bjAction('bj/hit'));
+  $('standBtn').addEventListener('click', () => bjAction('bj/stand'));
+  $('doubleBtn').addEventListener('click', () => bjAction('bj/double'));
+
+  // ---------------------------------------------------------------- deportes
+  function statusLabel(s) {
+    return ({ pendiente: 'Pendiente', ganada: 'Ganada', perdida: 'Perdida', cancelada: 'Cancelada' })[s] || s;
+  }
+
+  function renderSports() {
+    if (!state) return;
+    const matches = state.matches || [];
+    const pendingCount = (state.bets || []).filter((b) => b.status === 'pendiente').length;
+
+    $('matchesList').innerHTML = matches.length
+      ? matches.map((m) => {
+          const done = m.status === 'completada';
+          const score = done && m.score ? `${m.score[0]} - ${m.score[1]}` : 'VS';
+          const result = m.result || '';
+          const odds = ['1', 'X', '2'].map((k) => {
+            const selected = picks[m.id] === k;
+            const win = done && result === k;
+            const lose = done && result !== k;
+            return `<button class="odds-btn ${selected ? 'selected' : ''} ${win ? 'result-win' : ''} ${lose ? 'result-lose' : ''}"
+              data-match="${m.id}" data-pick="${k}" ${done ? 'disabled' : ''}>
+              <span>${PICK_SHORT[k]}</span><small>${Number(m.odds[k]).toFixed(2)}</small>
+            </button>`;
+          }).join('');
+          return `<div class="match-card ${done ? 'completed' : ''}">
+            <div class="match-top"><span>Partido ${m.id + 1}</span><span>${done ? 'Jornada cerrada' : 'Vigente'}</span></div>
+            <div class="match-teams">
+              <div class="team home">${esc(m.home)}</div>
+              <div class="score-center">${score}</div>
+              <div class="team away">${esc(m.away)}</div>
+            </div>
+            <div class="match-actions">${odds}</div>
+            ${done ? `<div class="small-note" style="margin:10px 0 0">Resultado: ${esc(RESULT_TEXT[result] || '')}</div>` : ''}
+          </div>`;
+        }).join('')
+      : '<div class="panel">No hay partidos. Crea una nueva jornada.</div>';
+
+    document.querySelectorAll('#matchesList .odds-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        const mid = btn.dataset.match;
+        picks[mid] = picks[mid] === btn.dataset.pick ? null : btn.dataset.pick;
+        renderSports();
+        sfx('click');
+      });
+    });
+
+    const entries = Object.entries(picks).filter(([, v]) => v);
+    const stake = Number($('betStake').value);
+    const safeStake = Number.isFinite(stake) && stake > 0 ? stake : 0;
+    const total = entries.length * safeStake;
+    $('slipList').innerHTML = entries.length
+      ? entries.map(([mid, pick]) => {
+          const m = matches.find((x) => String(x.id) === mid);
+          return `<div class="slip-item"><span>${esc(m ? m.home + ' - ' + m.away : 'Partido ' + mid)} · ${PICK_TEXT[pick] || pick}</span><button class="remove" data-remove="${mid}" title="Quitar">×</button></div>`;
+        }).join('')
+      : '<div class="muted small">Tu apuesta aparecerá aquí.</div>';
+    $('slipTotal').textContent = fmt(total);
+    $('slipTotal').style.color = total > state.balance ? '#ffb3b3' : 'var(--gold2)';
+
+    document.querySelectorAll('#slipList .remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        delete picks[btn.dataset.remove];
+        renderSports();
+        sfx('click');
+      });
+    });
+
+    $('confirmBtn').disabled = sportsBusy || entries.length === 0 || !Number.isFinite(stake) || stake <= 0 || total > state.balance;
+    $('cancelBtn').disabled = sportsBusy || pendingCount === 0;
+    $('revealBtn').disabled = sportsBusy || matches.length === 0;
+    $('newRoundBtn').disabled = sportsBusy || pendingCount > 0;
+
+    $('betsTable').innerHTML = `<tr><th>Partido</th><th>Elección</th><th>Apuesta</th><th>Cuota</th><th>Estado</th><th>Pago</th><th>Neto</th></tr>` +
+      (state.bets || []).slice(0, 20).map((b) => {
+        const payout = b.status === 'ganada' ? fmt(b.payout) : '—';
+        const net = b.status === 'ganada' ? '+' + fmt(b.profit) : b.status === 'perdida' ? '-' + fmt(b.stake) : '—';
+        return `<tr>
+          <td>${esc(b.label)}</td>
+          <td>${esc(PICK_TEXT[b.pick] || b.pick)}</td>
+          <td>${fmt(b.stake)}</td>
+          <td>${Number(b.odds).toFixed(2)}</td>
+          <td><span class="pill ${b.status}">${statusLabel(b.status)}</span></td>
+          <td>${payout}</td>
+          <td class="${b.profit >= 0 ? 'pos' : 'neg'}">${net}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="7" class="muted">Todavía no hay apuestas.</td></tr>';
+
+    if (state.results && state.results.length) {
+      $('resultsPanel').innerHTML = `<div class="panel" style="margin-top:18px">
+        <h3>Resultados de la jornada</h3>
+        <div class="results-grid">
+          ${state.results.map((r) => `<div class="result-card">
+            <strong>${esc(r.home)} vs ${esc(r.away)}</strong>
+            <div class="score">${r.score ? r.score[0] : '0'} - ${r.score ? r.score[1] : '0'}</div>
+            <div class="pick-result">${esc(RESULT_TEXT[r.result] || '')}</div>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    } else {
+      $('resultsPanel').innerHTML = '<div class="small-note" style="margin-top:18px">La jornada está vigente. Confirma tus apuestas y pulsa “Revelar jornada”.</div>';
+    }
+
+    if (pendingCount > 0) {
+      $('sportsMsg').textContent = `Tienes ${pendingCount} apuesta(s) pendiente(s). Confirma nuevas selecciones o cancela para devolverlas.`;
+    } else {
+      $('sportsMsg').textContent = 'Elige cuotas y confirma. Luego revela la jornada.';
+    }
+  }
+
+  function lockSportsButtons(lock) {
+    $('confirmBtn').disabled = lock;
+    $('revealBtn').disabled = lock;
+    $('cancelBtn').disabled = lock;
+    $('newRoundBtn').disabled = lock;
+  }
+
+  function beginSportsAction() {
+    if (sportsBusy || Date.now() < sportsCooldownUntil) return false;
+    sportsBusy = true;
+    sportsCooldownUntil = Date.now() + 500;
+    lockSportsButtons(true);
+    return true;
+  }
+
+  $('betStake').addEventListener('input', () => { if (state) renderSports(); });
+  $('betStake').addEventListener('change', () => { if (state) renderSports(); });
+
+  $('confirmBtn').addEventListener('click', async () => {
+    if (sportsBusy) return;
+    const entries = Object.entries(picks).filter(([, v]) => v);
+    if (!entries.length) { toast('Primero elige al menos una cuota.', 'error'); return; }
+    const stake = Number($('betStake').value);
+    if (!Number.isFinite(stake) || stake <= 0) { toast('La apuesta debe ser mayor que 0.', 'error'); return; }
+    const total = stake * entries.length;
+    if (total > state.balance) { toast('Saldo insuficiente para todas las selecciones.', 'error'); return; }
+    if (!beginSportsAction()) return;
+    try {
+      for (const [mid, pick] of entries) {
+        await api('sports/bet', { match: Number(mid), pick, stake });
+      }
+      for (const k in picks) delete picks[k];
+      renderSports();
+      renderAll();
+      toast('Apuestas confirmadas. Ahora revela la jornada.', 'win');
+    } catch (e) {
+      toast(e.message, 'error');
+      for (const k in picks) delete picks[k];
+      await refresh();
+    } finally {
+      sportsBusy = false;
+      renderSports();
+    }
+  });
+
+  $('revealBtn').addEventListener('click', async () => {
+    if (sportsBusy) return;
+    if (!beginSportsAction()) return;
+    try {
+      for (const k in picks) delete picks[k];
+      await api('sports/play', {});
+      renderSports();
+      renderAll();
+      toast('Jornada revelada. Revisa resultados y apuestas.', 'win');
+    } catch (e) {
+      toast(e.message, 'error');
+      await refresh();
+    } finally {
+      sportsBusy = false;
+      renderSports();
+    }
+  });
+
+  $('cancelBtn').addEventListener('click', async () => {
+    if (sportsBusy) return;
+    if (!beginSportsAction()) return;
+    try {
+      for (const k in picks) delete picks[k];
+      await api('sports/cancel', {});
+      renderSports();
+      renderAll();
+      toast('Apuestas pendientes canceladas y devueltas.', 'win');
+    } catch (e) {
+      toast(e.message, 'error');
+      await refresh();
+    } finally {
+      sportsBusy = false;
+      renderSports();
+    }
+  });
+
+  $('newRoundBtn').addEventListener('click', async () => {
+    if (sportsBusy) return;
+    if (!beginSportsAction()) return;
+    try {
+      for (const k in picks) delete picks[k];
+      await api('sports/new', {});
+      renderSports();
+      renderAll();
+      toast('Nueva jornada creada.', 'win');
+    } catch (e) {
+      toast(e.message, 'error');
+      await refresh();
+    } finally {
+      sportsBusy = false;
+      renderSports();
+    }
+  });
+
+  // ---------------------------------------------------------------- historial
+  function renderHistory() {
+    if (!state) return;
+    const stats = state.stats || { wagered: 0, returned: 0, net: 0, count: 0 };
+    $('statWagered').textContent = fmt(stats.wagered);
+    $('statReturned').textContent = fmt(stats.returned);
+    $('statNet').textContent = fmt(stats.net);
+    $('statNet').className = stats.net >= 0 ? 'pos' : 'neg';
+    $('statCount').textContent = fmt(stats.count);
+
+    const rows = state.history || [];
+    $('historyTable').innerHTML = `<tr><th>Hora</th><th>Juego</th><th>Detalle</th><th>Apuesta</th><th>Retorno</th><th>Neto</th></tr>` +
+      (rows.length
+        ? rows.map((h) => `<tr>
+            <td class="muted">${esc(new Date(h.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }))}</td>
+            <td>${esc(h.game)}</td>
+            <td>${esc(h.detail)}</td>
+            <td>${fmt(h.bet)}</td>
+            <td>${fmt(h.win)}</td>
+            <td class="${h.profit >= 0 ? 'pos' : 'neg'}">${h.profit >= 0 ? '+' : ''}${fmt(h.profit)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="6" class="muted">Todavía no hay jugadas.</td></tr>');
+  }
+
+  // ---------------------------------------------------------------- controles globales
+  $('reloadBtn').addEventListener('click', async () => {
+    if (reloadBusy || Date.now() < reloadCooldownUntil) return;
+    reloadBusy = true;
+    reloadCooldownUntil = Date.now() + 500;
+    $('reloadBtn').disabled = true;
+    try {
+      await api('reload', {});
+      renderAll();
+      toast('1.000 fichas recargadas.', 'win');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      reloadBusy = false;
+      $('reloadBtn').disabled = false;
+    }
+  });
+
+  $('soundBtn').addEventListener('click', () => {
+    soundOn = !soundOn;
+    $('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+    $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+    if (soundOn) sfx('click');
+  });
+
+  $('winClose').addEventListener('click', closeWin);
+  $('winHistory').addEventListener('click', () => { closeWin(); showTab('history'); });
+
+  // ---------------------------------------------------------------- init
+  buildRoulette();
+  renderDiceStatic();
+  renderSlotsPay();
+  const initialHash = (location.hash || '#home').slice(1);
+  const validTabs = ['home', 'slots', 'roulette', 'dice', 'bj', 'sports', 'history'];
+  showTab(validTabs.includes(initialHash) ? initialHash : 'home');
+  try {
+    await refresh();
+  } catch (e) {
+    toast('No se pudo conectar con el servidor. Abre casino.py y vuelve a intentar.', 'error');
+  }
+})();
+</script>
+</body>
+</html>

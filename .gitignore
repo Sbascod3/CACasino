@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+casino_state.json
+*.bak
+.env
+*.log
+.DS_Store
+Thumbs.db

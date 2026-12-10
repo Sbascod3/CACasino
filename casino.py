@@ -1,0 +1,643 @@
+#!/usr/bin/env python3
+"""Casino Dorado: casino local con fichas ficticias.
+
+Ejecuta:  python casino.py [puerto]
+Abre:     http://127.0.0.1:8000
+
+Sin dependencias externas. El estado (saldo, historial y jornada) se guarda
+en casino_state.json para sobrevivir a un reinicio del servidor.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import math
+import os
+import random
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+R = random.SystemRandom()
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE_FILE = os.path.join(HERE, "casino_state.json")
+LOCK = threading.RLock()
+
+START_BALANCE = 1_000_000.0
+RELOAD_AMOUNT = 1000.0
+MAX_BET = 100_000.0
+MAX_BALANCE = 10_000_000.0
+HISTORY_LIMIT = 80
+BETS_LIMIT = 60
+
+# ---------------------------------------------------------------- utilidades
+def now_iso() -> str:
+    return _dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _num(value, label="valor") -> float:
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} no válido.")
+    if not math.isfinite(x):
+        raise ValueError(f"{label} no válido.")
+    return x
+
+
+def _bet(value) -> float:
+    x = round(_num(value, "La apuesta"), 2)
+    if x <= 0:
+        raise ValueError("La apuesta debe ser mayor que 0.")
+    if x > MAX_BET:
+        raise ValueError(f"Máximo {MAX_BET:,.0f} fichas por apuesta.")
+    if x > S["balance"]:
+        raise ValueError("Saldo insuficiente.")
+    return x
+
+
+def take(value) -> float:
+    bet = _bet(value)
+    S["balance"] = round(S["balance"] - bet, 2)
+    return bet
+
+
+def pay(amount: float) -> None:
+    S["balance"] = round(min(S["balance"] + max(0.0, amount), MAX_BALANCE), 2)
+
+
+def add_history(game: str, bet: float, win: float, detail: str, kind: str = "apuesta") -> None:
+    S["history"].append({
+        "ts": now_iso(),
+        "game": game,
+        "bet": round(float(bet), 2),
+        "win": round(float(win), 2),
+        "profit": round(float(win) - float(bet), 2),
+        "detail": detail,
+        "kind": kind,
+    })
+    if len(S["history"]) > HISTORY_LIMIT:
+        del S["history"][:-HISTORY_LIMIT]
+
+
+def trim_bets() -> None:
+    if len(S["bets"]) > BETS_LIMIT:
+        del S["bets"][:-BETS_LIMIT]
+
+
+def blank_state() -> dict:
+    return {
+        "balance": START_BALANCE,
+        "bj": None,
+        "matches": [],
+        "bets": [],
+        "results": [],
+        "history": [],
+        "seq": 0,
+    }
+
+
+S = blank_state()
+
+
+def save_state() -> None:
+    tmp = STATE_FILE + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(S, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, STATE_FILE)
+    except OSError as exc:
+        print(f"(aviso) no se pudo guardar el estado: {exc}", file=sys.stderr)
+
+
+def load_state() -> None:
+    if not os.path.exists(STATE_FILE):
+        return
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("formato inesperado")
+        base = blank_state()
+        base.update(data)
+        base["balance"] = round(max(0.0, min(MAX_BALANCE, float(base.get("balance", START_BALANCE)))), 2)
+        base["history"] = [h for h in base.get("history", []) if isinstance(h, dict)][-HISTORY_LIMIT:]
+        base["bets"] = [b for b in base.get("bets", []) if isinstance(b, dict)][-BETS_LIMIT:]
+        matches = [m for m in base.get("matches", []) if isinstance(m, dict)]
+        # Una jornada vieja sin probabilidades no se puede resolver: se reinicia.
+        if not all("p" in m and "odds" in m for m in matches):
+            matches = []
+        base["matches"] = matches
+        if "seq" not in base or not isinstance(base.get("seq"), int):
+            base["seq"] = 0
+        S.clear()
+        S.update(base)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print(f"(aviso) no se pudo leer el estado anterior: {exc}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- tragamonedas
+SYM = ["🍒", "🍋", "🔔", "⭐", "7️⃣"]
+# Tres iguales: paga la apuesta por este factor (incluye la apuesta).
+# Dos iguales: devuelve la apuesta. RTP teórica: 91,2 % (la casa se queda 8,8 %).
+MULT = dict(zip(SYM, [3, 5, 8, 12, 26]))
+
+
+def slots(d: dict) -> dict:
+    bet = take(d.get("bet", 0))
+    reels = [R.choice(SYM) for _ in range(3)]
+    if len(set(reels)) == 1:
+        win = round(bet * MULT[reels[0]], 2)
+    elif len(set(reels)) == 2:
+        win = bet
+    else:
+        win = 0.0
+    pay(win)
+    add_history("Tragamonedas", bet, win, " · ".join(reels))
+    return {"reels": reels, "win": round(win, 2), "profit": round(win - bet, 2)}
+
+
+# ---------------------------------------------------------------- ruleta
+RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+POCKETS = list(range(37)) + ["00"]
+
+
+def _roulette_key(t: str, v):
+    if t == "numero":
+        if v == "00":
+            return "00"
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            raise ValueError("Número no válido.")
+        if not 0 <= n <= 36:
+            raise ValueError("Número entre 0 y 36.")
+        return n
+    if t in ("color", "paridad", "rango"):
+        if v not in ("rojo", "negro", "par", "impar", "bajo", "alto"):
+            raise ValueError("Apuesta no válida.")
+        return v
+    raise ValueError("Apuesta no válida.")
+
+
+def _roulette_result(pocket) -> str:
+    if pocket == "00" or pocket == 0:
+        return "verde"
+    return "rojo" if pocket in RED else "negro"
+
+
+def roulette(d: dict) -> dict:
+    t = str(d.get("type", ""))
+    v = d.get("value")
+    key = _roulette_key(t, v)
+    bet = take(d.get("bet", 0))
+    pocket = R.choice(POCKETS)
+    color = _roulette_result(pocket)
+
+    if t == "numero":
+        ok = str(pocket) == str(key)
+        mult = 36
+    elif t == "color":
+        ok = color == key
+        mult = 2
+    elif t == "paridad":
+        if isinstance(pocket, int) and pocket != 0:
+            ok = (pocket % 2 == 0) == (key == "par")
+        else:
+            ok = False
+        mult = 2
+    else:  # rango
+        if isinstance(pocket, int) and 1 <= pocket <= 18:
+            ok = key == "bajo"
+        elif isinstance(pocket, int) and 19 <= pocket <= 36:
+            ok = key == "alto"
+        else:
+            ok = False
+        mult = 2
+
+    win = round(bet * mult, 2) if ok else 0.0
+    pay(win)
+    add_history(
+        "Ruleta", bet, win,
+        f'{str(pocket).upper()} · {color} · {t}' + (f' {key}' if t != "numero" else ""),
+    )
+    return {
+        "number": pocket,
+        "color": color,
+        "win": round(win, 2),
+        "profit": round(win - bet, 2),
+        "payout": mult,
+    }
+
+
+# ---------------------------------------------------------------- dados
+def dice(d: dict) -> dict:
+    mode = str(d.get("mode", ""))
+    if mode not in ("over", "under"):
+        raise ValueError("Modo no válido.")
+    try:
+        target = int(d.get("target"))
+    except (TypeError, ValueError):
+        raise ValueError("Objetivo no válido.")
+    if not 10 <= target <= 90:
+        raise ValueError("Objetivo entre 10 y 90.")
+
+    bet = take(d.get("bet", 0))
+    chance = (100 - target) if mode == "over" else (target - 1)
+    # paga 95 / probabilidad: RTP teórica 95 %
+    mult = 95 / chance
+    roll = R.randint(1, 100)
+    ok = (roll > target) if mode == "over" else (roll < target)
+    win = round(bet * mult, 2) if ok else 0.0
+    pay(win)
+    add_history(
+        "Dados", bet, win,
+        f'{"Mayor" if mode == "over" else "Menor"} que {target} · {roll}',
+    )
+    return {
+        "roll": roll,
+        "win": round(win, 2),
+        "profit": round(win - bet, 2),
+        "chance": chance,
+        "mult": round(mult, 4),
+    }
+
+
+# ---------------------------------------------------------------- blackjack
+def value(hand) -> int:
+    v = sum(10 if c in "JQK" else 11 if c == "A" else int(c) for c in hand)
+    a = hand.count("A")
+    while v > 21 and a:
+        v -= 10
+        a -= 1
+    return v
+
+
+def draw() -> str:
+    return R.choice(["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"])
+
+
+def fmt_hand(hand) -> str:
+    return " ".join(str(c) for c in hand)
+
+
+def bj_view() -> dict | None:
+    g = S["bj"]
+    if not g:
+        return None
+    hide = g["active"]
+    return {
+        "player": g["p"],
+        "dealer": [g["d"][0], "?"] if hide else g["d"],
+        "pv": value(g["p"]),
+        "dv": None if hide else value(g["d"]),
+        "active": g["active"],
+        "msg": g["msg"],
+        "bet": g["bet"],
+        "doubled": g.get("doubled", False),
+    }
+
+
+def bj_end(msg: str, mult: float) -> None:
+    g = S["bj"]
+    g["active"] = False
+    g["msg"] = msg
+    payout = round(g["bet"] * mult, 2)
+    pay(payout)
+    add_history(
+        "Blackjack", g["bet"], payout,
+        f'{fmt_hand(g["p"])} vs {fmt_hand(g["d"])}' + (" · doblado" if g.get("doubled") else ""),
+    )
+
+
+def _dealer_turn() -> None:
+    g = S["bj"]
+    while value(g["d"]) < 17:
+        g["d"].append(draw())
+    p, c = value(g["p"]), value(g["d"])
+    if c > 21 or p > c:
+        bj_end("¡Ganas!", 2.0)
+    elif p == c:
+        bj_end("Empate: se devuelve la apuesta.", 1.0)
+    else:
+        bj_end("Gana la casa.", 0.0)
+
+
+def bj_start(d: dict) -> dict:
+    if S["bj"] and S["bj"]["active"]:
+        raise ValueError("Ya hay una mano en juego. Termínala primero.")
+    bet = take(d.get("bet", 0))
+    S["bj"] = {
+        "p": [draw()],
+        "d": [draw(), draw()],
+        "bet": bet,
+        "active": True,
+        "msg": "",
+        "doubled": False,
+    }
+    if value(S["bj"]["p"]) == 21:
+        if value(S["bj"]["d"]) == 21:
+            bj_end("Empate: blackjack doble.", 1.0)
+        else:
+            bj_end("¡Blackjack! Paga 6:5.", 2.2)
+    return {"bj": bj_view()}
+
+
+def bj_hit(d: dict) -> dict:
+    g = S["bj"]
+    if not g or not g["active"]:
+        raise ValueError("No hay mano activa.")
+    g["p"].append(draw())
+    if value(g["p"]) > 21:
+        bj_end("Te pasaste de 21.", 0.0)
+    return {"bj": bj_view()}
+
+
+def bj_stand(d: dict) -> dict:
+    g = S["bj"]
+    if not g or not g["active"]:
+        raise ValueError("No hay mano activa.")
+    _dealer_turn()
+    return {"bj": bj_view()}
+
+
+def bj_double(d: dict) -> dict:
+    g = S["bj"]
+    if not g or not g["active"]:
+        raise ValueError("No hay mano activa.")
+    if len(g["p"]) != 2:
+        raise ValueError("Solo puedes doblar con dos cartas.")
+    if value(g["p"]) not in (9, 10, 11):
+        raise ValueError("Solo puedes doblar con 9, 10 u 11.")
+    if round(g["bet"], 2) > S["balance"]:
+        raise ValueError("Saldo insuficiente para doblar.")
+    take(g["bet"])
+    g["bet"] = round(g["bet"] * 2, 2)
+    g["doubled"] = True
+    g["p"].append(draw())
+    if value(g["p"]) > 21:
+        bj_end("Te pasaste de 21.", 0.0)
+    else:
+        _dealer_turn()
+    return {"bj": bj_view()}
+
+
+# ---------------------------------------------------------------- apuestas deportivas
+TEAMS = [
+    "Halcones", "Titanes", "Real Costa", "Atlético Sur", "Deportivo Norte", "Furia FC",
+    "Unión Valle", "Racing Bahía", "Leones", "Estrella Roja", "Volcanes", "Marea Azul",
+]
+
+
+def _make_score(result: str) -> tuple[int, int]:
+    if result == "X":
+        g = R.randint(0, 4)
+        return g, g
+    if result == "1":
+        gh = R.randint(1, 5)
+        ga = R.randint(0, max(0, gh - 1))
+        return gh, ga
+    ga = R.randint(1, 5)
+    gh = R.randint(0, max(0, ga - 1))
+    return gh, ga
+
+
+def new_round() -> None:
+    names = R.sample(TEAMS, 12)
+    S["matches"] = []
+    S["results"] = []
+    for i in range(6):
+        home, away = names[2 * i], names[2 * i + 1]
+        sh, sa = R.randint(1, 6), R.randint(1, 6)
+        pd = 0.26
+        ph = (1 - pd) * sh / (sh + sa)
+        pa = 1 - pd - ph
+        raw = {"1": ph, "X": pd, "2": pa}
+        odds = {k: max(1.05, round(1 / (p * 1.10), 2)) for k, p in raw.items()}
+        S["matches"].append({
+            "id": i,
+            "home": home,
+            "away": away,
+            "odds": odds,
+            "p": [ph, pd, pa],
+            "status": "vigente",
+            "score": None,
+            "result": None,
+        })
+
+
+def _match(idx: int) -> dict:
+    if not 0 <= idx < len(S["matches"]):
+        raise ValueError("Partido no válido.")
+    return S["matches"][idx]
+
+
+def sport_bet(d: dict) -> dict:
+    try:
+        idx = int(d.get("match", -1))
+    except (TypeError, ValueError):
+        raise ValueError("Partido no válido.")
+    pick = str(d.get("pick", ""))
+    if pick not in ("1", "X", "2"):
+        raise ValueError("Selección no válida.")
+    m = _match(idx)
+    if m["status"] != "vigente":
+        raise ValueError("Esa jornada ya se jugó. Crea una nueva para seguir apuntando.")
+    stake = _bet(d.get("stake", 0))
+    take(stake)
+    S["seq"] += 1
+    S["bets"].append({
+        "id": S["seq"],
+        "match": m["id"],
+        "label": f'{m["home"]} - {m["away"]}',
+        "pick": pick,
+        "stake": stake,
+        "odds": m["odds"][pick],
+        "status": "pendiente",
+        "payout": None,
+        "profit": None,
+        "ts": now_iso(),
+    })
+    trim_bets()
+    return {}
+
+
+def _resolve_matches() -> None:
+    for m in S["matches"]:
+        if m["status"] == "completada":
+            continue
+        result = R.choices("1X2", weights=m["p"])[0]
+        gh, ga = _make_score(result)
+        m["result"] = result
+        m["score"] = [gh, ga]
+        m["status"] = "completada"
+
+
+def sport_play(d: dict) -> dict:
+    _resolve_matches()
+    for b in S["bets"]:
+        if b["status"] != "pendiente":
+            continue
+        m = next((x for x in S["matches"] if x["id"] == b["match"]), None)
+        if m and b["pick"] == m["result"]:
+            b["status"] = "ganada"
+            b["payout"] = round(b["stake"] * b["odds"], 2)
+            b["profit"] = round(b["payout"] - b["stake"], 2)
+            pay(b["payout"])
+            add_history("Deportes", b["stake"], b["payout"], f'{b["label"]} · {b["pick"]}')
+        else:
+            b["status"] = "perdida"
+            b["payout"] = 0.0
+            b["profit"] = round(-b["stake"], 2)
+            add_history("Deportes", b["stake"], 0.0, f'{b["label"]} · {b["pick"]}')
+    S["results"] = [{"home": m["home"], "away": m["away"], "score": m["score"], "result": m["result"]} for m in S["matches"]]
+    trim_bets()
+    return {}
+
+
+def sports_cancel(d: dict) -> dict:
+    pending = [b for b in S["bets"] if b["status"] == "pendiente"]
+    if not pending:
+        raise ValueError("No tienes apuestas pendientes.")
+    for b in pending:
+        pay(b["stake"])
+        b["status"] = "cancelada"
+        b["payout"] = 0.0
+        b["profit"] = 0.0
+    return {}
+
+
+def sports_new(d: dict) -> dict:
+    if any(b["status"] == "pendiente" for b in S["bets"]):
+        raise ValueError("Tienes apuestas pendientes. Cancela esas apuestas o revela la jornada primero.")
+    new_round()
+    return {}
+
+
+# ---------------------------------------------------------------- recarga / reinicio
+def reload_fichas(d: dict) -> dict:
+    if S["balance"] >= MAX_BALANCE:
+        raise ValueError("Límite de saldo alcanzado.")
+    S["balance"] = round(min(S["balance"] + RELOAD_AMOUNT, MAX_BALANCE), 2)
+    add_history("Recarga", 0.0, RELOAD_AMOUNT, "Fichas recargadas", kind="recarga")
+    return {}
+
+
+def reset_session(d: dict) -> dict:
+    S.clear()
+    S.update(blank_state())
+    new_round()
+    return {}
+
+
+# ---------------------------------------------------------------- estado público
+def state() -> dict:
+    wagered = sum(h["bet"] for h in S["history"] if h.get("kind") != "recarga")
+    returned = sum(h["win"] for h in S["history"] if h.get("kind") != "recarga")
+    return {
+        "balance": S["balance"],
+        "paytable": [{"symbol": s, "mult": MULT[s]} for s in SYM],
+        "bj": bj_view(),
+        "matches": [
+            {k: m.get(k) for k in ("id", "home", "away", "odds", "status", "score")}
+            for m in S["matches"]
+        ],
+        "bets": list(reversed(S["bets"][-BETS_LIMIT:])),
+        "history": list(reversed(S["history"][-HISTORY_LIMIT:])),
+        "results": S["results"],
+        "stats": {
+            "wagered": round(wagered, 2),
+            "returned": round(returned, 2),
+            "net": round(returned - wagered, 2),
+            "count": sum(1 for h in S["history"] if h.get("kind") != "recarga"),
+        },
+    }
+
+
+ROUTES = {
+    "slots": slots,
+    "roulette": roulette,
+    "dice": dice,
+    "bj/start": bj_start,
+    "bj/hit": bj_hit,
+    "bj/stand": bj_stand,
+    "bj/double": bj_double,
+    "sports/bet": sport_bet,
+    "sports/play": sport_play,
+    "sports/cancel": sports_cancel,
+    "sports/new": sports_new,
+    "reload": reload_fichas,
+    "reset": reset_session,
+}
+
+
+# ---------------------------------------------------------------- servidor
+class Handler(BaseHTTPRequestHandler):
+    server_version = "CasinoDorado/2.0"
+
+    def _send(self, code: int, body, ctype: str = "application/json; charset=utf-8") -> None:
+        raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+        if path == "/api/state":
+            with LOCK:
+                self._send(200, state())
+            return
+        if path in ("/", "/index.html"):
+            try:
+                with open(os.path.join(HERE, "index.html"), "rb") as f:
+                    self._send(200, f.read(), "text/html; charset=utf-8")
+            except OSError:
+                self._send(500, {"error": "index.html no encontrado."})
+            return
+        self._send(404, {"error": "Ruta no encontrada."})
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        key = path[len("/api/"):] if path.startswith("/api/") else ""
+        with LOCK:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length else b"{}"
+                data = json.loads(raw or b"{}")
+                if not isinstance(data, dict):
+                    raise ValueError("Datos no válidos.")
+                if key not in ROUTES:
+                    raise ValueError("Ruta no válida.")
+                out = ROUTES[key](data)
+                save_state()
+                self._send(200, {**out, "state": state()})
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+                self._send(400, {"error": str(exc) or "Datos no válidos.", "state": state()})
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+def main() -> None:
+    load_state()
+    if not S["matches"]:
+        new_round()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    print("Casino Dorado en http://127.0.0.1:%d  (Ctrl+C para salir)" % port)
+    print(f"Estado guardado en {STATE_FILE}")
+    try:
+        ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    except KeyboardInterrupt:
+        print("\nSesión cerrada.")
+
+
+if __name__ == "__main__":
+    main()
