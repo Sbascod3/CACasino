@@ -2,7 +2,7 @@
 """Casino Dorado: casino local con fichas ficticias.
 
 Ejecuta:  python casino.py [puerto]
-Abre:     http://127.0.0.1:8000
+Abre:     http://127.0.08000.1:
 
 Sin dependencias externas. El estado (saldo, historial y jornada) se guarda
 en `casino_state.json` (o en la ruta de `STATE_FILE`) para sobrevivir a un
@@ -24,10 +24,12 @@ import sqlite3
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from contextlib import closing
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 R = random.SystemRandom()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +56,11 @@ DB_FILE = os.environ.get("DB_FILE") or os.path.join(HERE, "casino_data.db")
 SESSION_COOKIE = "casino_session"
 SESSION_SECONDS = 7 * 24 * 60 * 60
 MIN_PASSWORD_LENGTH = 8
+
+MP_ACCESS_TOKEN = os.environ.get("MP_ACCESS_TOKEN", "").strip()
+MP_WEBHOOK_SECRET = os.environ.get("MP_WEBHOOK_SECRET", "").strip()
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+MP_API_BASE = os.environ.get("MP_API_BASE", "https://api.mercadopago.com").rstrip("/")
 
 # ---------------------------------------------------------------- utilidades
 def now_iso() -> str:
@@ -191,8 +198,168 @@ def init_db() -> None:
                 updated_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+            CREATE TABLE IF NOT EXISTS orders (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                pack TEXT NOT NULL,
+                chips INTEGER NOT NULL,
+                price REAL NOT NULL,
+                currency TEXT NOT NULL,
+                status TEXT NOT NULL,
+                mp_preference_id TEXT,
+                mp_payment_id TEXT,
+                checkout_url TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                paid_at TEXT
+            );
             """
         )
+
+
+def mp_request(method: str, path: str, payload: dict | None = None) -> dict:
+    if not MP_ACCESS_TOKEN:
+        raise ValueError("Mercado Pago no está configurado: falta MP_ACCESS_TOKEN.")
+    url = MP_API_BASE + path
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    headers["Authorization"] = f"Bearer {MP_ACCESS_TOKEN}"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise ValueError(f"Mercado Pago respondió {exc.code}: {detail}")
+    except urllib.error.URLError as exc:
+        raise ValueError(f"No pude conectar con Mercado Pago: {exc.reason}")
+
+
+def mp_get_payment(payment_id: str) -> dict:
+    return mp_request("GET", f"/v1/payments/{payment_id}")
+
+
+def verify_mp_signature(x_signature: str, x_request_id: str, data_id: str, secret: str) -> bool:
+    if not secret or not x_signature or not x_request_id or not data_id:
+        return False
+    parts: dict[str, str] = {}
+    for item in x_signature.split(","):
+        if "=" in item:
+            key, value = item.strip().split("=", 1)
+            parts[key] = value
+    ts = parts.get("ts", "")
+    signature = parts.get("v1", "")
+    if not ts or not signature:
+        return False
+    plain = f"id:{data_id.lower()};request-id:{x_request_id};ts:{ts};"
+    digest = hmac.new(secret.encode("utf-8"), plain.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(digest, signature)
+
+
+def credit_order(order_id: str, payment_id: str) -> bool:
+    with LOCK:
+        with closing(db()) as conn, conn:
+            row = conn.execute(
+                "SELECT user_id, chips, status FROM orders WHERE id = ?",
+                (order_id,),
+            ).fetchone()
+            if not row:
+                return False
+            if row["status"] == "paid":
+                return False
+            if row["status"] != "pending":
+                return False
+            cursor = conn.execute(
+                "UPDATE orders SET status = 'paid', mp_payment_id = ?, paid_at = ?, updated_at = ? "
+                "WHERE id = ? AND status = 'pending'",
+                (payment_id, now_iso(), now_iso(), order_id),
+            )
+            if cursor.rowcount != 1:
+                return False
+            uid = int(row["user_id"])
+            chips = int(row["chips"])
+        load_user_state(uid)
+        S["balance"] = round(min(S["balance"] + float(chips), MAX_BALANCE), 2)
+        add_history(
+            "Recarga",
+            0.0,
+            float(chips),
+            f'Pago Mercado Pago aprobado · {chips} fichas',
+            kind="recarga",
+        )
+        save_user_state(uid)
+        return True
+
+
+def mark_order_status(order_id: str, status: str, payment_id: str) -> None:
+    with LOCK:
+        with closing(db()) as conn, conn:
+            conn.execute(
+                "UPDATE orders SET status = ?, mp_payment_id = COALESCE(?, mp_payment_id), updated_at = ? "
+                "WHERE id = ?",
+                (status, payment_id or None, now_iso(), order_id),
+            )
+
+
+def create_checkout(d: dict, uid: int) -> dict:
+    if not MP_ACCESS_TOKEN:
+        raise ValueError("Falta MP_ACCESS_TOKEN; configura credenciales sandbox de Mercado Pago.")
+    if not PUBLIC_BASE_URL.startswith("https://"):
+        raise ValueError("Configura PUBLIC_BASE_URL con https://... para generar URLs de checkout/webhook.")
+    pack = str(d.get("pack", ""))
+    if pack not in CHIP_PACKS:
+        raise ValueError("Paquete no válido.")
+    p = CHIP_PACKS[pack]
+    order_id = "ord_" + secrets.token_hex(8)
+    created = now_iso()
+    with closing(db()) as conn, conn:
+        conn.execute(
+            "INSERT INTO orders (id, user_id, pack, chips, price, currency, status, "
+            "mp_preference_id, mp_payment_id, checkout_url, created_at, updated_at, paid_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, ?, ?, NULL)",
+            (order_id, uid, pack, int(p["chips"]), float(p["price"]), "MXN", created, created),
+        )
+    notification = os.environ.get("MP_NOTIFICATION_URL", "").strip() or (
+        PUBLIC_BASE_URL + "/api/webhooks/mercadopago"
+    )
+    if not notification.startswith("https://"):
+        raise ValueError("La notification_url debe ser HTTPS y pública.")
+    preference = {
+        "items": [
+            {
+                "title": f"{int(p['chips'])} fichas",
+                "quantity": 1,
+                "currency_id": "MXN",
+                "unit_price": float(p["price"]),
+            }
+        ],
+        "external_reference": order_id,
+        "notification_url": notification,
+        "back_urls": {
+            "success": f"{PUBLIC_BASE_URL}/?payment=success&order={order_id}",
+            "pending": f"{PUBLIC_BASE_URL}/?payment=pending&order={order_id}",
+            "failure": f"{PUBLIC_BASE_URL}/?payment=failure&order={order_id}",
+        },
+    }
+    try:
+        response = mp_request("POST", "/checkout/preferences", preference)
+    except ValueError:
+        with closing(db()) as conn, conn:
+            conn.execute("UPDATE orders SET status = 'error', updated_at = ? WHERE id = ?", (now_iso(), order_id))
+        raise
+    preference_id = str(response.get("id") or "")
+    checkout_url = str(response.get("init_point") or response.get("sandbox_init_point") or "")
+    if not preference_id or not checkout_url:
+        with closing(db()) as conn, conn:
+            conn.execute("UPDATE orders SET status = 'error', updated_at = ? WHERE id = ?", (now_iso(), order_id))
+        raise ValueError("Mercado Pago no devolvió una preferencia válida.")
+    with closing(db()) as conn, conn:
+        conn.execute(
+            "UPDATE orders SET mp_preference_id = ?, checkout_url = ?, updated_at = ? WHERE id = ?",
+            (preference_id, checkout_url, now_iso(), order_id),
+        )
+    return {"checkout_url": checkout_url, "order_id": order_id}
 
 
 def _b64e(value: bytes) -> str:
@@ -852,6 +1019,38 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("Datos no válidos.")
 
+            if path == "/api/webhooks/mercadopago":
+                try:
+                    query = parse_qs(urlparse(self.path).query)
+                    data_id = str(
+                        (data.get("data") or {}).get("id")
+                        or (query.get("data.id") or [""])[0]
+                    )
+                    if not verify_mp_signature(
+                        self.headers.get("x-signature", ""),
+                        self.headers.get("x-request-id", ""),
+                        data_id,
+                        MP_WEBHOOK_SECRET,
+                    ):
+                        self._send(401, {"error": "Firma inválida."})
+                        return
+                    payment = mp_get_payment(data_id)
+                    external = str(payment.get("external_reference") or "")
+                    status = str(payment.get("status") or "")
+                    if external:
+                        if status == "approved":
+                            credit_order(external, data_id)
+                        elif status in ("pending", "in_process"):
+                            pass
+                        else:
+                            mark_order_status(external, status, data_id)
+                    self._send(200, {"ok": True, "status": status})
+                except ValueError as exc:
+                    self._send(500, {"error": str(exc)})
+                except (KeyError, TypeError, json.JSONDecodeError):
+                    self._send(400, {"error": "Webhook no válido."})
+                return
+
             if key == "logout":
                 cookie = SimpleCookie()
                 try:
@@ -891,6 +1090,16 @@ class Handler(BaseHTTPRequestHandler):
                         )
                     },
                 )
+                return
+
+            if key == "create_checkout":
+                uid, username = current_user(self)
+                if not uid:
+                    self._send(401, {"error": "Inicia sesión."})
+                    return
+                with LOCK:
+                    out = create_checkout(data, uid)
+                    self._send(200, {**out, "user": {"username": username}})
                 return
 
             if key not in ROUTES:

@@ -597,7 +597,7 @@
       <div class="hero-copy">
         <span class="eyebrow">● Fichas ficticias · sin dinero real</span>
         <h2>Divierte en la <span class="gold">ruleta</span></h2>
-        <p>Cinco juegos, tablas claras y pagos que puedes calcular. Compra un paquete de fichas para empezar; en esta demo la compra es simulada y no cobra dinero.</p>
+        <p>Cinco juegos, tablas claras y pagos que puedes calcular. Estamos en prueba sandbox con Mercado Pago; el flujo no cobra dinero real.</p>
         <div class="hero-cta">
           <button class="btn primary big" data-goto="slots" style="max-width:260px">🎰 Jugar tragamonedas</button>
           <button class="btn ghost big" data-goto="roulette" style="max-width:220px">🎡 Ver ruleta</button>
@@ -988,7 +988,7 @@
   <div class="auth-card packs-card" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
     <span class="eyebrow">Tienda de fichas</span>
     <h2 id="packsTitle">Compra fichas</h2>
-    <p class="muted small">Elige un paquete. Esta compra es simulada para el proyecto: no cobra dinero real.</p>
+    <p class="muted small">Elige un paquete. Esta es una prueba sandbox con Mercado Pago: no cobra dinero real.</p>
     <div class="packs-grid">
       <div class="pack">
         <div class="pack-chips">500</div>
@@ -1015,7 +1015,7 @@
         <button type="button" class="btn small primary" data-pack="5000">Comprar</button>
       </div>
     </div>
-    <p class="auth-note small">Precios referenciales en pesos mexicanos. El cobro real quedará pendiente de autorización y pasarela.</p>
+    <p class="auth-note small">Precios referenciales en pesos mexicanos. En sandbox no se cobra dinero real; el cobro real quedará pendiente de autorización y pasarela.</p>
     <p id="packsError" class="auth-error" role="alert"></p>
     <button id="packsClose" class="btn ghost" type="button">Cerrar</button>
   </div>
@@ -2081,10 +2081,10 @@
       button.disabled = true;
       $('packsError').textContent = '';
       try {
-        await api('buy_chips', { pack });
+        const data = await api('create_checkout', { pack });
         $('packsModal').hidden = true;
-        renderAll();
-        toast(`Compra simulada: +${chips.toLocaleString('es-MX')} fichas.`, 'win');
+        if (!data.checkout_url) throw new Error('Mercado Pago no devolvió una URL de pago.');
+        window.location.href = data.checkout_url;
       } catch (e) {
         $('packsError').textContent = e.message;
       } finally {
@@ -2159,6 +2159,15 @@
   const initialHash = (location.hash || '#home').slice(1);
   const validTabs = ['home', 'slots', 'roulette', 'dice', 'bj', 'sports', 'history'];
   showTab(validTabs.includes(initialHash) ? initialHash : 'home');
+  const payment = new URLSearchParams(location.search).get('payment');
+  if (payment === 'success') {
+    toast('Pago aprobado. Revisando fichas...', 'win');
+    setTimeout(() => { refresh().catch(() => {}); }, 4000);
+  } else if (payment === 'pending') {
+    toast('Pago pendiente. Las fichas se agregan cuando Mercado Pago lo confirme.', '');
+  } else if (payment === 'failure') {
+    toast('Pago no completado. Puedes intentar de nuevo.', 'error');
+  }
   try {
     await refresh();
   } catch (e) {
