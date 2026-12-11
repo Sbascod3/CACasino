@@ -8,9 +8,9 @@ services:
     healthCheckPath: /
     envVars:
       - key: DB_FILE
-        value: /var/data/casino_data.db
+        value: /tmp/casino_data.db
       - key: STATE_FILE
-        value: /var/data/casino_state.json
+        value: /tmp/casino_state.json
     disk:
       name: casinodata
       mountPath: /var/data
