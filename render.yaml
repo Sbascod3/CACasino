@@ -7,6 +7,8 @@ services:
     startCommand: "python casino.py"
     healthCheckPath: /
     envVars:
+      - key: DB_FILE
+        value: /var/data/casino_data.db
       - key: STATE_FILE
         value: /var/data/casino_state.json
     disk:

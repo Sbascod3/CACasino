@@ -4,9 +4,9 @@
 Ejecuta:  python casino.py [puerto]
 Abre:     http://127.0.08000.1:
 
-Sin dependencias externas. El estado (saldo, historial y jornada) se guarda
-en `casino_state.json` (o en la ruta de `STATE_FILE`) para sobrevivir a un
-reinicio del servidor.
+Sin dependencias externas. Cuentas, sesiones, saldos, historial y órdenes se guardan en SQLite
+en `DB_FILE` (por defecto `casino_data.db`) para sobrevivir a un reinicio
+del servidor. El estado global antiguo sigue en `STATE_FILE`.
 """
 from __future__ import annotations
 
