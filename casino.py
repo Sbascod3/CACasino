@@ -964,7 +964,6 @@ ROUTES = {
     "sports/play": sport_play,
     "sports/cancel": sports_cancel,
     "sports/new": sports_new,
-    "buy_chips": buy_chips,
     "reset": reset_session,
 }
 
