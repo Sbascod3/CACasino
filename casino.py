@@ -36,12 +36,19 @@ _STATE_DIR = os.path.dirname(os.path.abspath(STATE_FILE))
 os.makedirs(_STATE_DIR, exist_ok=True)
 LOCK = threading.RLock()
 
-START_BALANCE = 1_000.0
+START_BALANCE = 0.0
 RELOAD_AMOUNT = 1_000.0
 MAX_BET = 100_000.0
 MAX_BALANCE = 10_000_000.0
 HISTORY_LIMIT = 80
 BETS_LIMIT = 60
+
+CHIP_PACKS = {
+    "500": {"chips": 500, "price": 20.0},
+    "1000": {"chips": 1000, "price": 35.0},
+    "2000": {"chips": 2000, "price": 50.0},
+    "5000": {"chips": 5000, "price": 100.0},
+}
 
 DB_FILE = os.environ.get("DB_FILE") or os.path.join(HERE, "casino_data.db")
 SESSION_COOKIE = "casino_session"
@@ -729,6 +736,24 @@ def reload_fichas(d: dict) -> dict:
     return {}
 
 
+def buy_chips(d: dict) -> dict:
+    pack = str(d.get("pack", ""))
+    if pack not in CHIP_PACKS:
+        raise ValueError("Paquete no válido.")
+    p = CHIP_PACKS[pack]
+    if S["balance"] >= MAX_BALANCE:
+        raise ValueError("Límite de saldo alcanzado.")
+    S["balance"] = round(min(S["balance"] + float(p["chips"]), MAX_BALANCE), 2)
+    add_history(
+        "Recarga",
+        0.0,
+        float(p["chips"]),
+        f'Paquete {p["chips"]} fichas (${p["price"]:.2f} MXN)',
+        kind="recarga",
+    )
+    return {}
+
+
 def reset_session(d: dict) -> dict:
     S.clear()
     S.update(blank_state())
@@ -772,7 +797,7 @@ ROUTES = {
     "sports/play": sport_play,
     "sports/cancel": sports_cancel,
     "sports/new": sports_new,
-    "reload": reload_fichas,
+    "buy_chips": buy_chips,
     "reset": reset_session,
 }
 

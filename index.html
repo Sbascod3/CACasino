@@ -545,6 +545,14 @@
   .auth-card .btn{margin-top:16px}
   .auth-error{min-height:18px;margin:10px 0 0;color:var(--red);font-size:13px}
   .auth-note{margin:14px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+  .packs-card{width:min(760px,100%)}
+  .packs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0 12px}
+  .pack{padding:18px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid var(--line2);text-align:center}
+  .pack-chips{font:800 30px Georgia,serif;color:var(--gold2)}
+  .pack-label{font-size:11px;color:var(--muted);letter-spacing:.9px;text-transform:uppercase}
+  .pack-price{font-size:20px;font-weight:900;margin:8px 0 12px}
+  .pack .btn{width:100%}
+  @media(max-width:560px){.packs-grid{grid-template-columns:1fr}}
   @media(prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   }
@@ -564,7 +572,7 @@
       <span class="balance-label">Saldo</span>
       <strong id="balance">—</strong>
     </div>
-    <button id="reloadBtn" class="btn small primary" title="Recargar 1.000 fichas">+ Recargar</button>
+    <button id="packsBtn" class="btn small primary" title="Comprar paquetes de fichas">Paquetes</button>
     <button id="soundBtn" class="btn icon ghost" title="Activar o desactivar sonido" aria-pressed="true">🔊</button>
     <div id="userBox" class="user-box" hidden>
       <span id="userLabel" class="user-name">—</span>
@@ -589,7 +597,7 @@
       <div class="hero-copy">
         <span class="eyebrow">● Fichas ficticias · sin dinero real</span>
         <h2>Divierte en la <span class="gold">ruleta</span></h2>
-        <p>Cinco juegos, tablas claras y pagos que puedes calcular. Empieza con 1.000 fichas y recarga cuando necesites.</p>
+        <p>Cinco juegos, tablas claras y pagos que puedes calcular. Compra un paquete de fichas para empezar; en esta demo la compra es simulada y no cobra dinero.</p>
         <div class="hero-cta">
           <button class="btn primary big" data-goto="slots" style="max-width:260px">🎰 Jugar tragamonedas</button>
           <button class="btn ghost big" data-goto="roulette" style="max-width:220px">🎡 Ver ruleta</button>
@@ -606,7 +614,7 @@
         <div class="float f1">🎲</div>
         <div class="float f2">🃏</div>
         <div class="float f3">⭐</div>
-        <div class="art-chip">1.000 fichas</div>
+        <div class="art-chip">500–5.000 fichas</div>
       </div>
     </div>
 
@@ -973,6 +981,43 @@
       <p id="authError" class="auth-error" role="alert"></p>
     </form>
     <p class="auth-note small">¿Olvidaste tu contraseña? Esta demo no tiene recuperación; crea otra cuenta.</p>
+  </div>
+</div>
+
+<div class="auth-backdrop" id="packsModal" hidden>
+  <div class="auth-card packs-card" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
+    <span class="eyebrow">Tienda de fichas</span>
+    <h2 id="packsTitle">Compra fichas</h2>
+    <p class="muted small">Elige un paquete. Esta compra es simulada para el proyecto: no cobra dinero real.</p>
+    <div class="packs-grid">
+      <div class="pack">
+        <div class="pack-chips">500</div>
+        <div class="pack-label">fichas</div>
+        <div class="pack-price">$20</div>
+        <button type="button" class="btn small primary" data-pack="500">Comprar</button>
+      </div>
+      <div class="pack">
+        <div class="pack-chips">1.000</div>
+        <div class="pack-label">fichas</div>
+        <div class="pack-price">$35</div>
+        <button type="button" class="btn small primary" data-pack="1000">Comprar</button>
+      </div>
+      <div class="pack">
+        <div class="pack-chips">2.000</div>
+        <div class="pack-label">fichas</div>
+        <div class="pack-price">$50</div>
+        <button type="button" class="btn small primary" data-pack="2000">Comprar</button>
+      </div>
+      <div class="pack">
+        <div class="pack-chips">5.000</div>
+        <div class="pack-label">fichas</div>
+        <div class="pack-price">$100</div>
+        <button type="button" class="btn small primary" data-pack="5000">Comprar</button>
+      </div>
+    </div>
+    <p class="auth-note small">Precios referenciales en pesos mexicanos. El cobro real quedará pendiente de autorización y pasarela.</p>
+    <p id="packsError" class="auth-error" role="alert"></p>
+    <button id="packsClose" class="btn ghost" type="button">Cerrar</button>
   </div>
 </div>
 
@@ -2018,21 +2063,34 @@
   }
 
   // ---------------------------------------------------------------- controles globales
-  $('reloadBtn').addEventListener('click', async () => {
-    if (reloadBusy || Date.now() < reloadCooldownUntil) return;
-    reloadBusy = true;
-    reloadCooldownUntil = Date.now() + 500;
-    $('reloadBtn').disabled = true;
-    try {
-      await api('reload', {});
-      renderAll();
-      toast('1.000 fichas recargadas.', 'win');
-    } catch (e) {
-      toast(e.message, 'error');
-    } finally {
-      reloadBusy = false;
-      $('reloadBtn').disabled = false;
-    }
+  $('packsBtn').addEventListener('click', () => {
+    $('packsModal').hidden = false;
+    $('packsError').textContent = '';
+  });
+
+  $('packsClose').addEventListener('click', () => {
+    $('packsModal').hidden = true;
+    $('packsError').textContent = '';
+  });
+
+  document.querySelectorAll('[data-pack]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      const pack = button.dataset.pack;
+      const chips = ({ "500": 500, "1000": 1000, "2000": 2000, "5000": 5000 })[pack] || 0;
+      button.disabled = true;
+      $('packsError').textContent = '';
+      try {
+        await api('buy_chips', { pack });
+        $('packsModal').hidden = true;
+        renderAll();
+        toast(`Compra simulada: +${chips.toLocaleString('es-MX')} fichas.`, 'win');
+      } catch (e) {
+        $('packsError').textContent = e.message;
+      } finally {
+        document.querySelectorAll('[data-pack]').forEach((b) => { b.disabled = false; });
+      }
+    });
   });
 
   $('soundBtn').addEventListener('click', () => {
