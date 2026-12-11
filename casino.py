@@ -10,13 +10,22 @@ reinicio del servidor.
 """
 from __future__ import annotations
 
+import base64
 import datetime as _dt
+import hashlib
+import hmac
 import json
 import math
 import os
 import random
+import re
+import secrets
+import sqlite3
 import sys
 import threading
+import time
+from contextlib import closing
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -27,12 +36,17 @@ _STATE_DIR = os.path.dirname(os.path.abspath(STATE_FILE))
 os.makedirs(_STATE_DIR, exist_ok=True)
 LOCK = threading.RLock()
 
-START_BALANCE = 1_000_000.0
-RELOAD_AMOUNT = 1000.0
+START_BALANCE = 1_000.0
+RELOAD_AMOUNT = 1_000.0
 MAX_BET = 100_000.0
 MAX_BALANCE = 10_000_000.0
 HISTORY_LIMIT = 80
 BETS_LIMIT = 60
+
+DB_FILE = os.environ.get("DB_FILE") or os.path.join(HERE, "casino_data.db")
+SESSION_COOKIE = "casino_session"
+SESSION_SECONDS = 7 * 24 * 60 * 60
+MIN_PASSWORD_LENGTH = 8
 
 # ---------------------------------------------------------------- utilidades
 def now_iso() -> str:
@@ -138,6 +152,194 @@ def load_state() -> None:
         S.update(base)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         print(f"(aviso) no se pudo leer el estado anterior: {exc}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- cuentas y sesiones
+def db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    with closing(db()) as conn, conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                expires_at REAL NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS user_state (
+                user_id INTEGER PRIMARY KEY,
+                data TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+            """
+        )
+
+
+def _b64e(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
+
+
+def _b64d(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${_b64e(salt)}${_b64e(digest)}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, salt, expected = stored.split("$")
+        if algo != "scrypt":
+            return False
+        salt_bytes = _b64d(salt)
+        expected_bytes = _b64d(expected)
+        digest = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt_bytes,
+            n=2**14,
+            r=8,
+            p=1,
+            dklen=len(expected_bytes),
+        )
+        return hmac.compare_digest(digest, expected_bytes)
+    except (ValueError, TypeError):
+        return False
+
+
+def valid_username(username: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_]{3,24}", username))
+
+
+def create_user(username: str, password: str) -> tuple[int, str]:
+    username = str(username).strip()
+    password = str(password)
+    if not valid_username(username):
+        raise ValueError("El usuario debe tener 3 a 24 caracteres: letras, números o _.")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres.")
+    with closing(db()) as conn, conn:
+        exists = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+        if exists:
+            raise ValueError("Ese usuario ya existe.")
+        cur = conn.execute(
+            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+            (username, hash_password(password), now_iso()),
+        )
+        if cur.lastrowid is None:
+            raise ValueError("No se pudo crear la cuenta.")
+        uid = int(cur.lastrowid)
+        S.clear()
+        S.update(blank_state())
+        new_round()
+        conn.execute(
+            "INSERT INTO user_state (user_id, data, updated_at) VALUES (?, ?, ?)",
+            (uid, json.dumps(S, ensure_ascii=False), now_iso()),
+        )
+    return uid, username
+
+
+def login_user(username: str, password: str) -> tuple[int, str]:
+    username = str(username).strip()
+    with closing(db()) as conn:
+        row = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+    if not row or not verify_password(str(password), row["password_hash"]):
+        raise ValueError("Usuario o contraseña incorrectos.")
+    return int(row["id"]), str(row["username"])
+
+
+def load_user_state(uid: int) -> None:
+    with closing(db()) as conn:
+        row = conn.execute("SELECT data FROM user_state WHERE user_id = ?", (uid,)).fetchone()
+    if not row:
+        S.clear()
+        S.update(blank_state())
+        new_round()
+        save_user_state(uid)
+        return
+    try:
+        data = json.loads(row["data"])
+        if not isinstance(data, dict):
+            raise ValueError("estado")
+        S.clear()
+        S.update(data)
+        S["balance"] = round(max(0.0, min(MAX_BALANCE, float(S.get("balance", START_BALANCE)))), 2)
+        if not isinstance(S.get("history"), list):
+            S["history"] = []
+        if not isinstance(S.get("bets"), list):
+            S["bets"] = []
+        if not isinstance(S.get("matches"), list):
+            S["matches"] = []
+    except (ValueError, TypeError, json.JSONDecodeError):
+        S.clear()
+        S.update(blank_state())
+        new_round()
+        save_user_state(uid)
+
+
+def save_user_state(uid: int) -> None:
+    with closing(db()) as conn, conn:
+        conn.execute(
+            "INSERT INTO user_state (user_id, data, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+            (uid, json.dumps(S, ensure_ascii=False), now_iso()),
+        )
+
+
+def create_session(uid: int) -> str:
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with closing(db()) as conn, conn:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (token_hash, uid, time.time() + SESSION_SECONDS, now_iso()),
+        )
+    return token
+
+
+def get_user_for_token(token: str) -> tuple[int | None, str | None]:
+    if not token:
+        return None, None
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with closing(db()) as conn:
+        row = conn.execute(
+            "SELECT u.id, u.username, s.expires_at FROM sessions s "
+            "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+            (token_hash,),
+        ).fetchone()
+    if not row or float(row["expires_at"]) < time.time():
+        return None, None
+    return int(row["id"]), str(row["username"])
+
+
+def current_user(handler: BaseHTTPRequestHandler) -> tuple[int | None, str | None]:
+    cookie = SimpleCookie()
+    try:
+        cookie.load(handler.headers.get("Cookie") or "")
+    except Exception:
+        return None, None
+    jar = cookie.get(SESSION_COOKIE)
+    if not jar:
+        return None, None
+    return get_user_for_token(jar.value)
 
 
 # ---------------------------------------------------------------- tragamonedas
@@ -579,12 +781,15 @@ ROUTES = {
 class Handler(BaseHTTPRequestHandler):
     server_version = "CasinoDorado/2.0"
 
-    def _send(self, code: int, body, ctype: str = "application/json; charset=utf-8") -> None:
+    def _send(self, code: int, body, ctype: str = "application/json; charset=utf-8", headers: dict[str, str] | None = None) -> None:
         raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        if headers:
+            for key, value in headers.items():
+                self.send_header(key, value)
         self.end_headers()
         self.wfile.write(raw)
 
@@ -595,8 +800,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/api/state":
+            uid, username = current_user(self)
+            if not uid:
+                self._send(401, {"error": "Inicia sesión."})
+                return
             with LOCK:
-                self._send(200, state())
+                load_user_state(uid)
+                self._send(200, {**state(), "user": {"username": username}})
             return
         if path in ("/", "/index.html"):
             try:
@@ -610,32 +820,80 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         key = path[len("/api/"):] if path.startswith("/api/") else ""
-        with LOCK:
-            try:
-                length = int(self.headers.get("Content-Length") or 0)
-                raw = self.rfile.read(length) if length else b"{}"
-                data = json.loads(raw or b"{}")
-                if not isinstance(data, dict):
-                    raise ValueError("Datos no válidos.")
-                if key not in ROUTES:
-                    raise ValueError("Ruta no válida.")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            data = json.loads(raw or b"{}")
+            if not isinstance(data, dict):
+                raise ValueError("Datos no válidos.")
+
+            if key == "logout":
+                cookie = SimpleCookie()
+                try:
+                    cookie.load(self.headers.get("Cookie") or "")
+                except Exception:
+                    pass
+                jar = cookie.get(SESSION_COOKIE)
+                if jar:
+                    token_hash = hashlib.sha256(jar.value.encode("utf-8")).hexdigest()
+                    with closing(db()) as conn, conn:
+                        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+                self._send(
+                    200,
+                    {"ok": True},
+                    headers={"Set-Cookie": f"{SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"},
+                )
+                return
+
+            if key in ("login", "register"):
+                try:
+                    if key == "register":
+                        uid, username = create_user(data.get("username", ""), data.get("password", ""))
+                    else:
+                        uid, username = login_user(data.get("username", ""), data.get("password", ""))
+                except (ValueError, TypeError) as exc:
+                    self._send(400, {"error": str(exc) or "Datos no válidos."})
+                    return
+                token = create_session(uid)
+                load_user_state(uid)
+                self._send(
+                    200,
+                    {"ok": True, "user": {"username": username}, "state": state()},
+                    headers={
+                        "Set-Cookie": (
+                            f"{SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; "
+                            f"Max-Age={SESSION_SECONDS}"
+                        )
+                    },
+                )
+                return
+
+            if key not in ROUTES:
+                self._send(400, {"error": "Ruta no válida."})
+                return
+            uid, username = current_user(self)
+            if not uid:
+                self._send(401, {"error": "Inicia sesión."})
+                return
+            with LOCK:
+                load_user_state(uid)
                 out = ROUTES[key](data)
-                save_state()
-                self._send(200, {**out, "state": state()})
-            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-                self._send(400, {"error": str(exc) or "Datos no válidos.", "state": state()})
+                save_user_state(uid)
+                self._send(200, {**out, "state": state(), "user": {"username": username}})
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            self._send(400, {"error": str(exc) or "Datos no válidos."})
+        except sqlite3.Error as exc:
+            self._send(500, {"error": f"Error de base de datos: {exc}"})
 
     def log_message(self, *args) -> None:
         pass
 
 
 def main() -> None:
-    load_state()
-    if not S["matches"]:
-        new_round()
+    init_db()
     port = int(os.environ.get("PORT") or (sys.argv[1] if len(sys.argv) > 1 else 8000))
     print("Casino Dorado en http://127.0.0.1:%d  (Ctrl+C para salir)" % port)
-    print(f"Estado guardado en {STATE_FILE}")
+    print(f"Cuentas y sesiones en {DB_FILE}")
     try:
         ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
     except KeyboardInterrupt:

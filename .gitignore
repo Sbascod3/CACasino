@@ -1,6 +1,10 @@
 __pycache__/
 *.py[cod]
 casino_state.json
+casino_data.db
+casino_data.db-journal
+casino_data.db-wal
+casino_data.db-shm
 *.bak
 .env
 *.log
