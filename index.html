@@ -974,6 +974,9 @@
       <label class="auth-field"><span>Usuario</span>
         <input id="authUsername" autocomplete="username" required minlength="3" maxlength="24" placeholder="tu_usuario">
       </label>
+      <label class="auth-field" id="authEmailField" hidden><span>Email (opcional para el pago)</span>
+        <input id="authEmail" type="email" autocomplete="email" maxlength="120" placeholder="tu@correo.com">
+      </label>
       <label class="auth-field"><span>Contraseña</span>
         <input id="authPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="••••••••">
       </label>
@@ -1207,6 +1210,9 @@
     document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('on', b.dataset.auth === mode));
     $('authSubmit').textContent = mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta';
     $('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    const emailField = $('authEmailField');
+    if (emailField) emailField.hidden = mode !== 'register';
+    if ($('authEmail')) $('authEmail').value = '';
     $('authError').textContent = '';
   }
 
@@ -2108,13 +2114,14 @@
     e.preventDefault();
     const username = $('authUsername').value.trim();
     const password = $('authPassword').value;
+    const email = authMode === 'register' ? $('authEmail').value.trim() : '';
     $('authError').textContent = '';
     $('authSubmit').disabled = true;
     try {
       const res = await fetch('/api/' + (authMode === 'login' ? 'login' : 'register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username, password, email })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'No se pudo entrar.');

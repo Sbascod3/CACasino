@@ -61,6 +61,8 @@ MP_ACCESS_TOKEN = os.environ.get("MP_ACCESS_TOKEN", "").strip()
 MP_WEBHOOK_SECRET = os.environ.get("MP_WEBHOOK_SECRET", "").strip()
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
 MP_API_BASE = os.environ.get("MP_API_BASE", "https://api.mercadopago.com").rstrip("/")
+MP_STATEMENT_DESCRIPTOR = os.environ.get("MP_STATEMENT_DESCRIPTOR", "CASINODORADO")[:25]
+MP_ITEM_DESCRIPTION = os.environ.get("MP_ITEM_DESCRIPTION", "Compra de fichas para Casino Dorado")
 
 # ---------------------------------------------------------------- utilidades
 def now_iso() -> str:
@@ -183,6 +185,7 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
+                email TEXT,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS sessions (
@@ -214,7 +217,10 @@ def init_db() -> None:
                 paid_at TEXT
             );
             """
-        )
+            )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "email" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
 
 
 def mp_request(method: str, path: str, payload: dict | None = None) -> dict:
@@ -311,6 +317,8 @@ def create_checkout(d: dict, uid: int) -> dict:
     if pack not in CHIP_PACKS:
         raise ValueError("Paquete no válido.")
     p = CHIP_PACKS[pack]
+    email = get_user_email(uid)
+    payer = {"email": email} if email else None
     order_id = "ord_" + secrets.token_hex(8)
     created = now_iso()
     with closing(db()) as conn, conn:
@@ -329,11 +337,13 @@ def create_checkout(d: dict, uid: int) -> dict:
         "items": [
             {
                 "title": f"{int(p['chips'])} fichas",
+                "description": MP_ITEM_DESCRIPTION,
                 "quantity": 1,
                 "currency_id": "MXN",
                 "unit_price": float(p["price"]),
             }
         ],
+        "statement_descriptor": MP_STATEMENT_DESCRIPTOR,
         "external_reference": order_id,
         "notification_url": notification,
         "back_urls": {
@@ -342,6 +352,8 @@ def create_checkout(d: dict, uid: int) -> dict:
             "failure": f"{PUBLIC_BASE_URL}/?payment=failure&order={order_id}",
         },
     }
+    if payer:
+        preference["payer"] = payer
     try:
         response = mp_request("POST", "/checkout/preferences", preference)
     except ValueError:
@@ -400,20 +412,27 @@ def valid_username(username: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_]{3,24}", username))
 
 
-def create_user(username: str, password: str) -> tuple[int, str]:
+def valid_email(email: str) -> bool:
+    return bool(email) and len(email) <= 120 and bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email))
+
+
+def create_user(username: str, password: str, email: str = "") -> tuple[int, str]:
     username = str(username).strip()
     password = str(password)
+    email = str(email).strip().lower()
     if not valid_username(username):
         raise ValueError("El usuario debe tener 3 a 24 caracteres: letras, números o _.")
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres.")
+    if email and not valid_email(email):
+        raise ValueError("El email no es válido.")
     with closing(db()) as conn, conn:
         exists = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
         if exists:
             raise ValueError("Ese usuario ya existe.")
         cur = conn.execute(
-            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-            (username, hash_password(password), now_iso()),
+            "INSERT INTO users (username, password_hash, email, created_at) VALUES (?, ?, ?, ?)",
+            (username, hash_password(password), email or None, now_iso()),
         )
         if cur.lastrowid is None:
             raise ValueError("No se pudo crear la cuenta.")
@@ -438,6 +457,12 @@ def login_user(username: str, password: str) -> tuple[int, str]:
     if not row or not verify_password(str(password), row["password_hash"]):
         raise ValueError("Usuario o contraseña incorrectos.")
     return int(row["id"]), str(row["username"])
+
+
+def get_user_email(uid: int) -> str:
+    with closing(db()) as conn:
+        row = conn.execute("SELECT email FROM users WHERE id = ?", (int(uid),)).fetchone()
+    return str(row["email"] or "").strip() if row else ""
 
 
 def load_user_state(uid: int) -> None:
@@ -1071,7 +1096,11 @@ class Handler(BaseHTTPRequestHandler):
             if key in ("login", "register"):
                 try:
                     if key == "register":
-                        uid, username = create_user(data.get("username", ""), data.get("password", ""))
+                        uid, username = create_user(
+                            data.get("username", ""),
+                            data.get("password", ""),
+                            data.get("email", ""),
+                        )
                     else:
                         uid, username = login_user(data.get("username", ""), data.get("password", ""))
                 except (ValueError, TypeError) as exc:
